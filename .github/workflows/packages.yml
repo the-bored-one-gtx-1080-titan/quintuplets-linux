@@ -1,0 +1,263 @@
+name: Build Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Specific package to build (empty = all)'
+        required: false
+        type: string
+      arch:
+        description: 'Target architecture'
+        required: false
+        type: choice
+        options: [x86_64, aarch64, both]
+        default: 'both'
+  push:
+    paths:
+      - 'packages/**'
+      - '.github/workflows/packages.yml'
+
+jobs:
+  discover-packages:
+    name: Discover packages and build order
+    runs-on: ubuntu-latest
+    outputs:
+      package-matrix: ${{ steps.discover.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+
+      - name: Discover packages
+        id: discover
+        run: |
+          # Find all recipe.yml files
+          mapfile -t recipes < <(find packages -name 'recipe.yml' | sort)
+
+          # Build dependency graph and topological sort
+          python3 << 'PYEOF'
+import yaml, json, sys, os
+from collections import defaultdict, deque
+
+recipes = []
+for root, dirs, files in os.walk('packages'):
+    if 'recipe.yml' in files:
+        path = os.path.join(root, 'recipe.yml')
+        with open(path) as f:
+            recipe = yaml.safe_load(f)
+            recipe['_path'] = path
+            recipe['_dir'] = root
+            recipes.append(recipe)
+
+# Build adjacency list
+graph = defaultdict(list)
+indegree = defaultdict(int)
+name_to_recipe = {}
+
+for r in recipes:
+    name = r['name']
+    name_to_recipe[name] = r
+    indegree[name] = 0
+
+for r in recipes:
+    name = r['name']
+    for dep in r.get('depends', []):
+        graph[dep].append(name)
+        indegree[name] += 1
+    for dep in r.get('makedepends', []):
+        graph[dep].append(name)
+        indegree[name] += 1
+
+# Topological sort (Kahn's algorithm)
+queue = deque([n for n in indegree if indegree[n] == 0])
+order = []
+while queue:
+    n = queue.popleft()
+    order.append(n)
+    for m in graph[n]:
+        indegree[m] -= 1
+        if indegree[m] == 0:
+            queue.append(m)
+
+if len(order) != len(recipes):
+    print("ERROR: Circular dependency detected", file=sys.stderr)
+    sys.exit(1)
+
+# Group by level (packages that can build in parallel)
+levels = []
+remaining = set(order)
+name_to_level = {}
+for name in order:
+    deps = set(name_to_recipe[name].get('depends', []) + name_to_recipe[name].get('makedepends', []))
+    level = max([name_to_level.get(d, -1) for d in deps], default=-1) + 1
+    name_to_level[name] = level
+    while len(levels) <= level:
+        levels.append([])
+    levels[level].append(name)
+
+# Output matrix for GitHub Actions
+matrix = {'include': []}
+for level, pkgs in enumerate(levels):
+    for pkg_name in pkgs:
+        r = name_to_recipe[pkg_name]
+        arches = r.get('arch', ['x86_64', 'aarch64'])
+        for arch in arches:
+            matrix['include'].append({
+                'package': pkg_name,
+                'path': r['_dir'],
+                'arch': arch,
+                'level': level
+            })
+
+print(f"matrix={json.dumps(matrix)}")
+PYEOF
+        shell: bash
+
+  build-package:
+    name: Build ${{ matrix.package }} (${{ matrix.arch }})
+    needs: discover-packages
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: ${{ needs.discover-packages.outputs.package-matrix }}
+      fail-fast: false
+      max-parallel: 4
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download toolchain
+        uses: actions/download-artifact@v4
+        with:
+          name: toolchain-${{ matrix.arch }}
+          path: /opt/toolchains
+
+      - name: Install toolchain
+        run: |
+          sudo mkdir -p /opt/cross
+          sudo tar --zstd -xf /opt/toolchains/toolchain-${{ matrix.arch }}.tar.zst -C /opt/cross
+          echo "/opt/cross/${{ matrix.arch }}-unknown-linux-gnu/bin" >> $GITHUB_PATH
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            meson ninja-build cmake pkg-config \
+            python3 python3-pip \
+            libssl-dev zlib1g-dev libelf-dev \
+            bison flex bc
+
+      - name: Setup ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ matrix.arch }}-${{ matrix.package }}-${{ hashFiles(format('packages/{0}/recipe.yml', matrix.package)) }}
+          restore-keys: |
+            ccache-${{ matrix.arch }}-${{ matrix.package }}-
+
+      - name: Build package
+        env:
+          PKG_DIR: ${{ matrix.path }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          source /home/mint/claude/quintuplets-linux/ci/common.sh
+          RECIPE_FILE="$PKG_DIR/recipe.yml"
+
+          NAME=$(yq eval '.name' "$RECIPE_FILE")
+          VERSION=$(yq eval '.version' "$RECIPE_FILE")
+          SOURCE_URL=$(yq eval '.source.url' "$RECIPE_FILE")
+          SOURCE_SHA256=$(yq eval '.source.sha256' "$RECIPE_FILE")
+          BUILD_SCRIPT=$(yq eval '.build' "$RECIPE_FILE")
+
+          export CCACHE_DIR=~/.ccache
+          export CC="ccache ${{ matrix.arch }}-unknown-linux-gnu-gcc"
+          export CXX="ccache ${{ matrix.arch }}-unknown-linux-gnu-g++"
+
+          BUILD_DIR=$(mktemp -d)
+          PKGDIR="$BUILD_DIR/pkg"
+          SRCDIR="$BUILD_DIR/src"
+          mkdir -p "$PKGDIR" "$SRCDIR"
+
+          # Fetch and verify source
+          curl -L -o "$SRCDIR/source.tar.gz" "$SOURCE_URL"
+          echo "$SOURCE_SHA256  $SRCDIR/source.tar.gz" | sha256sum -c -
+          tar -xzf "$SRCDIR/source.tar.gz" -C "$SRCDIR" --strip-components=1
+
+          cd "$SRCDIR"
+          eval "$BUILD_SCRIPT"
+
+          # Package
+          PKG_FILE="$NAME-$VERSION-$ARCH.pkg.tar.zst"
+          cd "$PKGDIR"
+          tar --zstd -cf "$GITHUB_WORKSPACE/$PKG_FILE" .
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.package }}-${{ matrix.arch }}
+          path: "*.pkg.tar.zst"
+          retention-days: 30
+
+  publish-packages:
+    name: Publish packages to repository
+    needs: build-package
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          path: /tmp/packages
+          merge-multiple: true
+
+      - name: Generate repository index
+        run: |
+          cd /tmp/packages
+          # Create repo structure
+          mkdir -p repo/x86_64 repo/aarch64
+          mv *-x86_64.pkg.tar.zst repo/x86_64/ 2>/dev/null || true
+          mv *-aarch64.pkg.tar.zst repo/aarch64/ 2>/dev/null || true
+
+          # Generate package database (simplified)
+          for arch in x86_64 aarch64; do
+            cd repo/$arch
+            # Create a simple index.json
+            python3 << 'PYEOF'
+import json, os, subprocess, tarfile
+
+packages = []
+for f in os.listdir('.'):
+    if f.endswith('.pkg.tar.zst'):
+        # Extract metadata from package
+        with tarfile.open(f, 'r:zstd') as tf:
+            # Assume .PKGINFO exists
+            try:
+                pkginfo = tf.extractfile('.PKGINFO').read().decode()
+                pkg = {}
+                for line in pkginfo.split('\n'):
+                    if ' = ' in line:
+                        k, v = line.split(' = ', 1)
+                        pkg[k] = v
+                pkg['filename'] = f
+                packages.append(pkg)
+            except:
+                pass
+
+with open('index.json', 'w') as out:
+    json.dump(packages, out, indent=2)
+PYEOF
+            cd ../..
+          done
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: /tmp/packages/repo
+          destination_dir: packages

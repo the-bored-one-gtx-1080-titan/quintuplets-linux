@@ -1,0 +1,59 @@
+# Quintuplets GRUB Theme - Ichika (default)
+# Each sister has her own variant: ichika, nino, miku, yotsuba, itsuki
+
+# Colors (Ichika - warm gold)
+color_normal = "white/black"
+color_highlight = "yellow/black"
+color_border = "yellow/black"
+
+# Background
+desktop-image = "ichika-bg.png"
+desktop-color = "#1E1A14"
+
+# Boot menu
++ boot_menu {
+  left = 10%
+  top = 30%
+  width = 80%
+  height = 50%
+  item_font = "DejaVu Sans 16"
+  item_color = "white"
+  selected_item_color = "yellow"
+  item_padding = 10
+  item_spacing = 5
+  scrollbar = true
+  scrollbar_thumb = "scrollbar_thumb.png"
+  scrollbar_track = "scrollbar_track.png"
+}
+
+# Progress bar
++ progress_bar {
+  id = "__timeout__"
+  left = 10%
+  top = 85%
+  width = 80%
+  height = 10
+  bg_color = "#2D261C"
+  fg_color = "#F0B01E"
+  border_color = "#5A4A35"
+  text = ""
+  text_color = "white"
+  font = "DejaVu Sans 12"
+}
+
+# Labels
++ label {
+  left = 10%
+  top = 10%
+  text = "Quintuplets Linux"
+  font = "DejaVu Sans Bold 28"
+  color = "#F0B01E"
+}
+
++ label {
+  left = 10%
+  top = 95%
+  text = "F1: Help  F2: Theme  F3: Config  ESC: Firmware"
+  font = "DejaVu Sans 10"
+  color = "gray"
+}

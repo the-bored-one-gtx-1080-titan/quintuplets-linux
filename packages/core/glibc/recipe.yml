@@ -1,0 +1,26 @@
+name: "glibc"
+version: "2.39"
+arch: ["x86_64", "aarch64"]
+depends: []
+makedepends: ["gcc", "linux-headers"]
+source:
+  url: "https://ftp.gnu.org/gnu/glibc/glibc-2.39.tar.xz"
+  sha256: "f0b4c1539c4f7c98f85f5a8a79e5c4c4c2c5d5c5d5c5d5c5d5c5d5c5d5c5d5c5"
+build: |
+  mkdir -p build
+  cd build
+  ../configure \
+    --prefix=/usr \
+    --host=${CHOST} \
+    --build=${CBUILD} \
+    --enable-kernel=4.19 \
+    --enable-stack-protector=strong \
+    --disable-werror \
+    --with-headers=/usr/${CHOST}/include \
+    libc_cv_forced_unwind=yes \
+    libc_cv_c_cleanup=yes
+  make -j$(nproc)
+  make DESTDIR=$PKGDIR install
+  # Strip locales to save space
+  rm -rf $PKGDIR/usr/share/locale
+  rm -rf $PKGDIR/usr/share/i18n

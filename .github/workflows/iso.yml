@@ -1,0 +1,162 @@
+name: Build Live ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Target architecture'
+        required: true
+        type: choice
+        options: [x86_64, aarch64, both]
+        default: 'both'
+  push:
+    branches: [main]
+    paths:
+      - 'iso/**'
+      - 'installer/**'
+      - 'themes/**'
+      - '.github/workflows/iso.yml'
+
+jobs:
+  build-iso:
+    name: Build ISO (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [x86_64, aarch64]
+      fail-fast: false
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          path: /tmp/packages
+          merge-multiple: true
+
+      - name: Organize packages by arch
+        run: |
+          mkdir -p /tmp/pkgrepo/${{ matrix.arch }}
+          mv /tmp/packages/*-${{ matrix.arch }}.pkg.tar.zst /tmp/pkgrepo/${{ matrix.arch }}/ 2>/dev/null || true
+          ls -la /tmp/pkgrepo/${{ matrix.arch }}/
+
+      - name: Install mkosi and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            mkosi systemd-ukify qemu-system-${{ matrix.arch }} \
+            grub-efi-${{ matrix.arch == 'x86_64' && 'amd64' || 'arm64' }}-bin \
+            dosfstools e2fsprogs squashfs-tools zstd
+
+      - name: Prepare mkosi configuration
+        run: |
+          mkdir -p /tmp/mkosi
+          cat > /tmp/mkosi/default.conf << 'EOF'
+[Distribution]
+Distribution=quintuplets
+Version=rolling
+
+[Output]
+Format=iso
+Output=quintuplets-${{ matrix.arch }}.iso
+
+[Content]
+Packages=base-files systemd linux kernel-firmware \\
+         busybox coreutils util-linux iproute2 \\
+         wlroots wayland wayland-protocols \\
+         foot netsurf \\
+         quintuplets-themes quintuplets-compositor \\
+         calamares
+Architecture=${{ matrix.arch }}
+
+[Repository]
+Repository=https://github.com/${{ github.repository }}/releases/download/packages/${{ matrix.arch }}
+
+[Script]
+PostInstScript=postinst.sh
+EOF
+
+      - name: Create post-install script
+        run: |
+          cat > /tmp/mkosi/postinst.sh << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Enable systemd services
+systemctl enable systemd-networkd systemd-resolved
+
+# Set up user
+useradd -m -G wheel,video,input -s /bin/bash quintuplets
+echo "quintuplets:quintuplets" | chpasswd
+echo "root:quintuplets" | chpasswd
+
+# Configure sudo
+echo "%wheel ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/wheel
+
+# Apply themes
+mkdir -p /usr/share/quintuplets/themes
+# Theme files copied from package
+
+# Bootloader configuration
+if [ "$(uname -m)" = "x86_64" ]; then
+    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Quintuplets
+    grub-mkconfig -o /boot/grub/grub.cfg
+else
+    # ARM64: U-Boot or GRUB for Pi
+    mkdir -p /boot/efi
+    grub-install --target=arm64-efi --efi-directory=/boot/efi --bootloader-id=Quintuplets
+    grub-mkconfig -o /boot/grub/grub.cfg
+fi
+
+# Initramfs
+mkinitcpio -P
+EOF
+          chmod +x /tmp/mkosi/postinst.sh
+
+      - name: Build ISO with mkosi
+        run: |
+          cd /tmp/mkosi
+          sudo mkosi --force --debug
+
+      - name: Compress ISO
+        run: |
+          zstd -q -T0 /tmp/mkosi/quintuplets-${{ matrix.arch }}.iso -o /tmp/quintuplets-${{ matrix.arch }}.iso.zst
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-${{ matrix.arch }}
+          path: /tmp/quintuplets-${{ matrix.arch }}.iso.zst
+          retention-days: 30
+
+  release-iso:
+    name: Create GitHub Release
+    needs: build-iso
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download ISOs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: iso-*
+          path: /tmp/isos
+          merge-multiple: true
+
+      - name: Create release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: iso-${{ github.run_number }}
+          name: "Quintuplets Linux ISO ${{ github.run_number }}"
+          body: |
+            Live ISOs for Quintuplets Linux
+
+            - x86_64: quintuplets-x86_64.iso.zst
+            - aarch64: quintuplets-aarch64.iso.zst
+
+            Built from commit ${{ github.sha }}
+          files: /tmp/isos/*.iso.zst
+          draft: false
+          prerelease: true

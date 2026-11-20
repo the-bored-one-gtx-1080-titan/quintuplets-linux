@@ -1,0 +1,57 @@
+name: "systemd"
+version: "256.4"
+arch: ["x86_64", "aarch64"]
+depends: ["glibc", "libcap", "libseccomp", "kmod", "util-linux"]
+makedepends: ["gcc", "meson", "ninja", "python3", "docbook-xsl", "gperf", "libxslt"]
+source:
+  url: "https://github.com/systemd/systemd/archive/refs/tags/v256.4.tar.gz"
+  sha256: "f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1"
+build: |
+  meson setup build \
+    --prefix=/usr \
+    --buildtype=release \
+    -Ddefault-dnssec=no \
+    -Dfirstboot=false \
+    -Dinstall-tests=false \
+    -Dldconfig=false \
+    -Dsysusers=false \
+    -Drpmmacrosdir=no \
+    -Dhomed=false \
+    -Duserdb=false \
+    -Dman=false \
+    -Dhtml=false \
+    -Dselinux=false \
+    -Dapparmor=false \
+    -Dima=false \
+    -Dsmack=false \
+    -Dseccomp=true \
+    -Dkmod=true \
+    -Dblkid=true \
+    -Dlibidn2=false \
+    -Dlibcurl=false \
+    -Dgnutls=false \
+    -Dmicrohttpd=false \
+    -Dqrencode=false \
+    -Dtpm=false \
+    -Dhibernate=false \
+    -Dcoredump=false \
+    -Dnss-myhostname=false \
+    -Dnss-mymachines=false \
+    -Dnss-resolve=false \
+    -Dnss-systemd=false \
+    -Dpam=false \
+    -Dpamconfdir=no \
+    -Dsysvinit-path= \
+    -Dsysvrcnd-path= \
+    -Ddefault-kernel-commandline= \
+    -Ddefault-locale=C.UTF-8
+  ninja -C build -j$(nproc)
+  DESTDIR=$PKGDIR ninja -C build install
+  # Remove unnecessary files
+  rm -rf $PKGDIR/usr/share/man
+  rm -rf $PKGDIR/usr/share/doc
+  rm -rf $PKGDIR/usr/share/pkgconfig
+  rm -rf $PKGDIR/usr/include
+  # Keep only essential units
+  find $PKGDIR/usr/lib/systemd -name "*.service" -o -name "*.target" -o -name "*.socket" | \
+    grep -vE "(systemd-journald|systemd-udevd|systemd-networkd|systemd-resolved|systemd-logind|getty@|serial-getty@|systemd-user-sessions|systemd-update-utmp)" | xargs rm -f

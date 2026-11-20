@@ -1,0 +1,12 @@
+{
+  "name": "Nino",
+  "description": "Second sister - Passionate, pink/red tones",
+  "colors": {
+    "background": [0.12, 0.08, 0.10, 1.0],
+    "border": [0.45, 0.28, 0.35, 1.0],
+    "border_focused": [0.95, 0.45, 0.55, 1.0],
+    "text": [0.95, 0.88, 0.90, 1.0],
+    "accent": [0.90, 0.35, 0.45, 1.0]
+  },
+  "wallpaper": "nino.png"
+}

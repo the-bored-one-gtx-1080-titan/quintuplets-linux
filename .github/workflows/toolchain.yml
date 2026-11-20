@@ -1,0 +1,93 @@
+name: Build Cross-Compilation Toolchains
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'toolchain/**'
+      - '.github/workflows/toolchain.yml'
+
+jobs:
+  build-toolchain:
+    name: Build ${{ matrix.arch }} toolchain
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [x86_64, aarch64]
+      fail-fast: false
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            gawk wget git diffstat unzip texinfo gcc build-essential \
+            chrpath socat cpio python3 python3-pip python3-pexpect \
+            xz-utils debianutils iputils-ping python3-git python3-jinja2 \
+            libegl1-mesa libsdl1.2-dev pylint3 xterm python3-subunit \
+            mesa-common-dev zstd liblz4-tool
+
+      - name: Setup crosstool-ng
+        run: |
+          git clone https://github.com/crosstool-ng/crosstool-ng
+          cd crosstool-ng
+          ./bootstrap
+          ./configure --enable-local
+          make -j$(nproc)
+          sudo make install
+
+      - name: Configure toolchain for ${{ matrix.arch }}
+        run: |
+          mkdir -p toolchain/build-${{ matrix.arch }}
+          cd toolchain/build-${{ matrix.arch }}
+
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            ct-ng x86_64-unknown-linux-gnu
+          else
+            ct-ng aarch64-unknown-linux-gnu
+          fi
+
+          # Custom config for glibc, static linking support
+          cat >> .config << 'EOF'
+          CT_GLIBC_VERSION="2.39"
+          CT_GCC_VERSION="14.2.0"
+          CT_BINUTILS_VERSION="2.42"
+          CT_LINUX_VERSION="6.10"
+          CT_THREADS="posix"
+          CT_SHARED_LIBS=y
+          CT_STATIC_TOOLCHAIN=y
+          CT_CC_LANG_CXX=y
+          CT_CC_LANG_FORTRAN=n
+          CT_CC_LANG_GOLANG=n
+          EOF
+
+          ct-ng olddefconfig
+
+      - name: Build toolchain
+        run: |
+          cd toolchain/build-${{ matrix.arch }}
+          ct-ng build.${CT_JOBS:-$(nproc)}
+
+      - name: Package toolchain
+        run: |
+          cd toolchain/build-${{ matrix.arch }}
+          TOOLCHAIN_DIR="${HOME}/x-tools/${{ matrix.arch }}-unknown-linux-gnu"
+          tar --zstd -cf "toolchain-${{ matrix.arch }}.tar.zst" -C "${HOME}/x-tools" .
+
+      - name: Upload toolchain artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: toolchain-${{ matrix.arch }}
+          path: toolchain/build-${{ matrix.arch }}/toolchain-${{ matrix.arch }}.tar.zst
+          retention-days: 30
+
+      - name: Cache toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.crosstool-ng
+          key: crosstool-ng-${{ matrix.arch }}-${{ hashFiles('toolchain/**') }}
+          restore-keys: |
+            crosstool-ng-${{ matrix.arch }}-

@@ -1,0 +1,82 @@
+// Quintuplets Plymouth Theme Script
+// Five sisters, five color variants
+
+// Global state
+var current_theme = 0; // 0=Ichika, 1=Nino, 2=Miku, 3=Yotsuba, 4=Itsuki
+var themes = [
+  { name: "Ichika", bg: [0.12, 0.10, 0.08], accent: [0.90, 0.65, 0.25] },
+  { name: "Nino",   bg: [0.12, 0.08, 0.10], accent: [0.90, 0.35, 0.45] },
+  { name: "Miku",   bg: [0.08, 0.10, 0.12], accent: [0.25, 0.65, 0.90] },
+  { name: "Yotsuba",bg: [0.08, 0.12, 0.08], accent: [0.35, 0.85, 0.35] },
+  { name: "Itsuki", bg: [0.10, 0.08, 0.12], accent: [0.65, 0.35, 0.90] }
+];
+
+var logo_image = Image("quintuplets-logo.png");
+var logo_sprite;
+var progress_bar;
+var progress_box;
+var message_sprite;
+var animation_time = 0;
+
+function init() {
+  // Create sprites
+  logo_sprite = Sprite();
+  logo_sprite.SetImage(logo_image);
+  logo_sprite.SetX(Window.GetWidth() / 2 - logo_image.GetWidth() / 2);
+  logo_sprite.SetY(Window.GetHeight() / 3);
+
+  // Progress box
+  progress_box = Sprite();
+  progress_box.SetPosition(Window.GetWidth() / 2 - 200, Window.GetHeight() * 2 / 3);
+  progress_box.SetImage(Image.New(400, 20));
+  progress_box.GetImage().Fill(0, 0, 400, 20, 0.2, 0.2, 0.2, 1.0);
+
+  // Progress bar
+  progress_bar = Sprite();
+  progress_bar.SetPosition(Window.GetWidth() / 2 - 198, Window.GetHeight() * 2 / 3 + 1);
+  progress_bar.SetImage(Image.New(0, 18));
+  update_theme();
+
+  // Message
+  message_sprite = Sprite();
+  message_sprite.SetPosition(Window.GetWidth() / 2, Window.GetHeight() * 2 / 3 + 30);
+}
+
+function update_theme() {
+  var t = themes[current_theme];
+  Window.SetBackgroundTopColor(t.bg[0], t.bg[1], t.bg[2]);
+  Window.SetBackgroundBottomColor(t.bg[0] * 0.5, t.bg[1] * 0.5, t.bg[2] * 0.5);
+  progress_bar.GetImage().Fill(0, 0, progress_bar.GetImage().GetWidth(), 18,
+    t.accent[0], t.accent[1], t.accent[2], 1.0);
+}
+
+function refresh_callback() {
+  animation_time += 0.016;
+
+  // Pulse animation on logo
+  var scale = 1.0 + 0.02 * Math.Sin(animation_time * 2);
+  logo_sprite.SetScale(scale, scale);
+
+  // Rotate through themes every 10 seconds (for demo)
+  if (Math.Floor(animation_time / 10) != Math.Floor((animation_time - 0.016) / 10)) {
+    current_theme = (current_theme + 1) % 5;
+    update_theme();
+  }
+}
+
+function progress_callback(duration, progress) {
+  progress_bar.SetImage(Image.New(396 * progress, 18));
+  var t = themes[current_theme];
+  progress_bar.GetImage().Fill(0, 0, 396 * progress, 18,
+    t.accent[0], t.accent[1], t.accent[2], 1.0);
+}
+
+function message_callback(text) {
+  message_sprite.SetImage(Image.Text(text, 1.0, 1.0, 1.0, 1.0, "DejaVu Sans", 16));
+  message_sprite.SetX(Window.GetWidth() / 2 - message_sprite.GetImage().GetWidth() / 2);
+}
+
+init();
+Plymouth.SetRefreshFunction(refresh_callback);
+Plymouth.SetBootProgressFunction(progress_callback);
+Plymouth.SetMessageFunction(message_callback);

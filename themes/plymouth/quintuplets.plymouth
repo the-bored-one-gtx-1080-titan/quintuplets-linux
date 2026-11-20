@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Quintuplets
+Description=Quintuplets Linux boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/quintuplets
+ScriptFile=/usr/share/plymouth/themes/quintuplets/quintuplets.script

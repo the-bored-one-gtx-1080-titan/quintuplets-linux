@@ -1,0 +1,12 @@
+{
+  "name": "Ichika",
+  "description": "Eldest sister - Warm, reliable, golden tones",
+  "colors": {
+    "background": [0.12, 0.10, 0.08, 1.0],
+    "border": [0.45, 0.38, 0.28, 1.0],
+    "border_focused": [0.95, 0.75, 0.35, 1.0],
+    "text": [0.95, 0.92, 0.85, 1.0],
+    "accent": [0.90, 0.65, 0.25, 1.0]
+  },
+  "wallpaper": "ichika.png"
+}

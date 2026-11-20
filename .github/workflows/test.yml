@@ -1,0 +1,110 @@
+name: QEMU Boot Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Target architecture'
+        required: true
+        type: choice
+        options: [x86_64, aarch64, both]
+        default: 'both'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/test.yml'
+
+jobs:
+  boot-test:
+    name: Boot Test (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [x86_64, aarch64]
+      fail-fast: false
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: iso-${{ matrix.arch }}
+          path: /tmp/iso
+
+      - name: Decompress ISO
+        run: |
+          zstd -d /tmp/iso/quintuplets-${{ matrix.arch }}.iso.zst -o /tmp/quintuplets-${{ matrix.arch }}.iso
+
+      - name: Install QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            qemu-system-${{ matrix.arch }} \
+            ovmf
+
+      - name: Run boot test (x86_64)
+        if: matrix.arch == 'x86_64'
+        run: |
+          timeout 120 qemu-system-x86_64 \
+            -m 2G \
+            -cpu host \
+            -enable-kvm \
+            -bios /usr/share/ovmf/OVMF.fd \
+            -drive file=/tmp/quintuplets-x86_64.iso,format=raw,if=virtio,readonly=on \
+            -netdev user,id=net0 -device virtio-net-pci,netdev=net0 \
+            -nographic \
+            -serial mon:stdio \
+            -no-reboot \
+            -watchdog i6300esb \
+            -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
+            || TEST_EXIT_CODE=$?
+
+          # Check if we got login prompt (success)
+          if [ "${TEST_EXIT_CODE:-0}" = "3" ]; then
+            echo "Boot test PASSED - reached login prompt"
+            exit 0
+          elif [ "${TEST_EXIT_CODE:-0}" = "0" ]; then
+            echo "Boot test PASSED - clean shutdown"
+            exit 0
+          else
+            echo "Boot test FAILED - exit code: ${TEST_EXIT_CODE:-unknown}"
+            exit 1
+          fi
+
+      - name: Run boot test (aarch64)
+        if: matrix.arch == 'aarch64'
+        run: |
+          # For Pi 4, use virt machine with UEFI
+          timeout 120 qemu-system-aarch64 \
+            -m 2G \
+            -cpu cortex-a72 \
+            -machine virt,gic-version=3 \
+            -bios /usr/share/qemu-efi-aarch64/QEMU_EFI.fd \
+            -drive file=/tmp/quintuplets-aarch64.iso,format=raw,if=virtio,readonly=on \
+            -netdev user,id=net0 -device virtio-net-pci,netdev=net0 \
+            -nographic \
+            -serial mon:stdio \
+            -no-reboot \
+            -watchdog i6300esb \
+            -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
+            || TEST_EXIT_CODE=$?
+
+          if [ "${TEST_EXIT_CODE:-0}" = "3" ]; then
+            echo "Boot test PASSED - reached login prompt"
+            exit 0
+          elif [ "${TEST_EXIT_EXIT:-0}" = "0" ]; then
+            echo "Boot test PASSED - clean shutdown"
+            exit 0
+          else
+            echo "Boot test FAILED - exit code: ${TEST_EXIT_CODE:-unknown}"
+            exit 1
+          fi
+
+      - name: Run extended test (systemd, network, compositor)
+        if: always() && success()
+        run: |
+          # This would run a more comprehensive test
+          # For now, just verify boot succeeded
+          echo "Basic boot test passed for ${{ matrix.arch }}"

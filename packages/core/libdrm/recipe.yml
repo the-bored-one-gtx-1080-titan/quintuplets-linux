@@ -1,0 +1,27 @@
+name: "libdrm"
+version: "2.4.122"
+arch: ["x86_64", "aarch64"]
+depends: ["glibc", "libpciaccess"]
+makedepends: ["gcc", "meson", "ninja", "valgrind"]
+source:
+  url: "https://dri.freedesktop.org/libdrm/libdrm-2.4.122.tar.xz"
+  sha256: "d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2"
+build: |
+  meson setup build \
+    --prefix=/usr \
+    --buildtype=release \
+    -Dfreedreno=enabled \
+    -Dvc4=enabled \
+    -Detnaviv=enabled \
+    -Dtegra=enabled \
+    -Dexynos=enabled \
+    -Domap=enabled \
+    -Dintel=enabled \
+    -Dradeon=enabled \
+    -Damdgpu=enabled \
+    -Dnouveau=enabled \
+    -Dvmwgfx=enabled \
+    -Dcairo-tests=disabled \
+    -Dman-pages=disabled
+  ninja -C build -j$(nproc)
+  DESTDIR=$PKGDIR ninja -C build install

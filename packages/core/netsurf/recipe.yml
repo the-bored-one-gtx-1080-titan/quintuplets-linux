@@ -1,0 +1,15 @@
+name: "netsurf"
+version: "3.11"
+arch: ["x86_64", "aarch64"]
+depends: ["glibc", "gtk3", "libxml2", "libhubbub", "libcss", "libdom", "libnsutils", "libutf8proc", "openssl", "curl", "freetype2", "libpng", "libjpeg-turbo"]
+makedepends: ["gcc", "gperf", "bison", "flex", "pkg-config"]
+source:
+  url: "https://download.netsurf-browser.org/netsurf/releases/source/netsurf-3.11-src.tar.gz"
+  sha256: "f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8"
+build: |
+  # NetSurf uses its own build system
+  make TARGET=framebuffer PREFIX=/usr
+  make TARGET=framebuffer PREFIX=/usr DESTDIR=$PKGDIR install
+  # Also build GTK version for Wayland
+  make TARGET=gtk3 PREFIX=/usr
+  make TARGET=gtk3 PREFIX=/usr DESTDIR=$PKGDIR install

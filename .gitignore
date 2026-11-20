@@ -1,0 +1,39 @@
+# Build artifacts
+build-*/
+pkgbuild-*/
+*.pkg.tar.zst
+*.pkg.tar.xz
+src/
+pkg/
+*.log
+
+# Toolchain
+toolchain/install/
+toolchain/build-*/
+toolchain/crosstool-ng/
+toolchain/*.tar.zst
+
+# Kernel
+kernel/build-*/
+kernel/linux-*/
+
+# ISO output
+iso/out/
+*.iso
+*.iso.zst
+*.img
+
+# ccache
+ccache/
+~/.ccache
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*~
+
+# Local config
+local.conf
+*.local

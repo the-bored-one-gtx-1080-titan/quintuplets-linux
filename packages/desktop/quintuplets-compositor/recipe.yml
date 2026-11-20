@@ -1,0 +1,17 @@
+name: "quintuplets-compositor"
+version: "1.0.0"
+arch: ["x86_64", "aarch64"]
+depends: ["glibc", "wlroots", "wayland", "seatd", "libinput", "libxkbcommon", "pango", "cairo", "gdk-pixbuf"]
+makedepends: ["gcc", "meson", "ninja", "wayland-protocols"]
+source:
+  url: "file:///home/mint/claude/quintuplets-linux/compositor"
+  sha256: "local-source"
+build: |
+  # This is our custom compositor - source is local
+  cp -r /home/mint/claude/quintuplets-linux/compositor/* .
+  meson setup build \
+    --prefix=/usr \
+    --buildtype=release \
+    -Dthemes=enabled
+  ninja -C build -j$(nproc)
+  DESTDIR=$PKGDIR ninja -C build install

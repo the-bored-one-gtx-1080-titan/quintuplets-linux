@@ -33,6 +33,7 @@ jobs:
         run: |
           git clone https://github.com/crosstool-ng/crosstool-ng
           cd crosstool-ng
+          export ACLOCAL_PATH="$PWD/autotools:${ACLOCAL_PATH:-}"
           ./bootstrap
           ./configure --enable-local
           make -j$(nproc)

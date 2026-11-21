@@ -34,7 +34,6 @@ jobs:
       - name: Check if package artifacts exist
         id: check-artifacts
         run: |
-          # Try to download packages; if none exist, skip ISO build
           if gh api "repos/${{ github.repository }}/actions/artifacts" --jq '.artifacts[].name' 2>/dev/null | grep -q "^pkg-"; then
             echo "artifacts_exist=true" >> $GITHUB_OUTPUT
           else
@@ -63,112 +62,18 @@ jobs:
             grub-efi-${{ matrix.arch == 'x86_64' && 'amd64' || 'arm64' }}-bin \
             dosfstools e2fsprogs squashfs-tools zstd
 
-      - name: Prepare mkosi configuration
+      - name: Copy mkosi config and scripts
         run: |
           mkdir -p /tmp/mkosi
-          cat > /tmp/mkosi/default.conf << 'EOF'
-[Distribution]
-Distribution=quintuplets
-Version=rolling
-
-[Output]
-Format=iso
-Output=quintuplets-${ARCH}.iso
-
-[Content]
-Packages=base-files systemd linux kernel-firmware \
-         busybox coreutils util-linux iproute2 \
-         wlroots wayland wayland-protocols \
-         foot netsurf \
-         quintuplets-themes quintuplets-compositor \
-         calamares
-Architecture=${ARCH}
-
-[Repository]
-Repository=https://github.com/${REPO}/releases/download/packages/${ARCH}
-
-[Script]
-PostInstScript=postinst.sh
-EOF
-          sed -i "s/\${ARCH}/${{ matrix.arch }}/g" /tmp/mkosi/default.conf
-          sed -i "s/\${REPO}/${{ github.repository }}/g" /tmp/mkosi/default.conf
-          cat /tmp/mkosi/default.conf
-
-      - name: Create post-install script
-        run: |
-          cat > /tmp/mkosi/postinst.sh << 'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-
-# Enable systemd services
-systemctl enable systemd-networkd systemd-resolved
-
-# Set up user
-useradd -m -G wheel,video,input -s /bin/bash quintuplets
-echo "quintuplets:quintuplets" | chpasswd
-echo "root:quintuplets" | chpasswd
-
-# Configure sudo
-echo "%wheel ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/wheel
-
-# Apply themes
-mkdir -p /usr/share/quintuplets/themes
-# Theme files copied from package
-
-# Bootloader configuration
-if [ "$(uname -m)" = "x86_64" ]; then
-    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Quintuplets
-    grub-mkconfig -o /boot/grub/grub.cfg
-else
-    # ARM64: U-Boot or GRUB for Pi
-    mkdir -p /boot/efi
-    grub-install --target=arm64-efi --efi-directory=/boot/efi --bootloader-id=Quintuplets
-    grub-mkconfig -o /boot/grub/grub.cfg
-fi
-
-# Initramfs
-mkinitcpio -P
-
-# Set hostname
-echo "quintuplets" > /etc/hostname
-
-# Hosts file
-cat > /etc/hosts << 'HOSTS'
-127.0.0.1   localhost
-::1         localhost
-127.0.1.1   quintuplets.localdomain quintuplets
-HOSTS
-
-# Locale
-echo "LANG=C.UTF-8" > /etc/locale.conf
-echo "en_US.UTF-8 UTF-8" > /etc/locale.gen
-locale-gen
-
-# Timezone
-ln -sf /usr/share/zoneinfo/UTC /etc/localtime
-
-# Font and keymap
-cat > /etc/vconsole.conf << 'VCONF'
-FONT=ter-v16b
-KEYMAP=us
-VCONF
-
-# Compositor autostart for quintuplets user
-mkdir -p /home/quintuplets/.config/autostart
-cat > /home/quintuplets/.config/autostart/quintuplets-compositor.desktop << 'DESKTOP'
-[Desktop Entry]
-Type=Application
-Name=Quintuplets Compositor
-Exec=quintuplets-compositor
-Hidden=false
-X-GNOME-Autostart-enabled=true
-DESKTOP
-
-chown -R quintuplets:quintuplets /home/quintuplets/.config
-
-echo "Configuration complete!"
-EOF
+          cp iso/mkosi.conf /tmp/mkosi/default.conf
+          cp iso/postinst.sh /tmp/mkosi/postinst.sh
           chmod +x /tmp/mkosi/postinst.sh
+
+      - name: Substitute architecture and repo in mkosi config
+        run: |
+          sed -i "s/@ARCH@/${{ matrix.arch }}/g" /tmp/mkosi/default.conf
+          sed -i "s/@REPO@/${{ github.repository }}/g" /tmp/mkosi/default.conf
+          cat /tmp/mkosi/default.conf
 
       - name: Build ISO with mkosi
         run: |

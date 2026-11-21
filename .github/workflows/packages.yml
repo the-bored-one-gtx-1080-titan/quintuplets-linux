@@ -39,7 +39,7 @@ jobs:
         run: |
           python3 -m pip install pyyaml
           MATRIX_JSON=$(python3 ci/discover_packages.py)
-          echo "matrix=${MATRIX_JSON}" >> $GITHUB_OUTPUT
+          printf 'matrix=%s\n' "$MATRIX_JSON" >> $GITHUB_OUTPUT
         shell: bash
 
   build-package:

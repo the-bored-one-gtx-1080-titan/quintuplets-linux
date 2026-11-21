@@ -76,4 +76,4 @@ for level, pkgs in enumerate(levels):
                 'level': level
             })
 
-print(json.dumps(matrix))
+print(json.dumps(matrix, separators=(',', ':')))

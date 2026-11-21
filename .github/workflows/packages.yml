@@ -36,7 +36,7 @@ jobs:
       - name: Discover packages
         id: discover
         run: |
-          # Build dependency graph and topological sort
+          pip install pyyaml
           MATRIX_JSON=$(python3 ci/discover_packages.py)
           echo "matrix=${MATRIX_JSON}" >> $GITHUB_OUTPUT
         shell: bash

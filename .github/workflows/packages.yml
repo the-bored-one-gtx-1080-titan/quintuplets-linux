@@ -36,9 +36,6 @@ jobs:
       - name: Discover packages
         id: discover
         run: |
-          # Find all recipe.yml files
-          mapfile -t recipes < <(find packages -name 'recipe.yml' | sort)
-
           # Build dependency graph and topological sort
           MATRIX_JSON=$(python3 ci/discover_packages.py)
           echo "matrix=${MATRIX_JSON}" >> $GITHUB_OUTPUT
@@ -51,7 +48,6 @@ jobs:
     strategy:
       matrix: ${{ needs.discover-packages.outputs.package-matrix }}
       fail-fast: false
-      max-parallel: 4
     timeout-minutes: 60
     steps:
       - name: Checkout

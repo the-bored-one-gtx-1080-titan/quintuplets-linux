@@ -23,23 +23,29 @@ jobs:
           python3 ci/discover_packages.py ci/build-order.txt
           cat ci/build-order.txt
 
-      - name: Download toolchain x86_64
+      - name: Download toolchain x86_64 (optional)
         uses: actions/download-artifact@v4
         with:
           name: toolchain-x86_64
           path: /opt/toolchains/x86_64
+        continue-on-error: true
 
-      - name: Download toolchain aarch64
+      - name: Download toolchain aarch64 (optional)
         uses: actions/download-artifact@v4
         with:
           name: toolchain-aarch64
           path: /opt/toolchains/aarch64
+        continue-on-error: true
 
       - name: Install toolchains
         run: |
           sudo mkdir -p /opt/cross
-          sudo tar --zstd -xf /opt/toolchains/x86_64/toolchain-x86_64.tar.zst -C /opt/cross
-          sudo tar --zstd -xf /opt/toolchains/aarch64/toolchain-aarch64.tar.zst -C /opt/cross
+          if [ -f /opt/toolchains/x86_64/toolchain-x86_64.tar.zst ]; then
+            sudo tar --zstd -xf /opt/toolchains/x86_64/toolchain-x86_64.tar.zst -C /opt/cross
+          fi
+          if [ -f /opt/toolchains/aarch64/toolchain-aarch64.tar.zst ]; then
+            sudo tar --zstd -xf /opt/toolchains/aarch64/toolchain-aarch64.tar.zst -C /opt/cross
+          fi
 
       - name: Install build dependencies
         run: |

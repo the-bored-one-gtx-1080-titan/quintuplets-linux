@@ -69,7 +69,7 @@ jobs:
       - name: Build toolchain
         run: |
           cd toolchain/build-${{ matrix.arch }}
-          ct-ng build.${CT_JOBS:-$(nproc)}
+          ct-ng build.$(nproc)
 
       - name: Package toolchain
         run: |

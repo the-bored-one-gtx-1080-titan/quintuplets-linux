@@ -114,7 +114,8 @@ for level, pkgs in enumerate(levels):
                 'level': level
             })
 
-print(f"matrix={json.dumps(matrix)}")
+MATRIX_JSON=$(python3 -c "import json; print(json.dumps(matrix))")
+echo "matrix=${MATRIX_JSON}" >> $GITHUB_OUTPUT
 PYEOF
         shell: bash
 
@@ -156,7 +157,7 @@ PYEOF
         uses: actions/cache@v4
         with:
           path: ~/.ccache
-          key: ccache-${{ matrix.arch }}-${{ matrix.package }}-${{ hashFiles(format('packages/{0}/recipe.yml', matrix.package)) }}
+          key: ccache-${{ matrix.arch }}-${{ matrix.package }}-${{ hashFiles(format('{0}/recipe.yml', matrix.path)) }}
           restore-keys: |
             ccache-${{ matrix.arch }}-${{ matrix.package }}-
 
@@ -165,7 +166,7 @@ PYEOF
           PKG_DIR: ${{ matrix.path }}
           ARCH: ${{ matrix.arch }}
         run: |
-          source /home/mint/claude/quintuplets-linux/ci/common.sh
+          source "$GITHUB_WORKSPACE/ci/common.sh"
           RECIPE_FILE="$PKG_DIR/recipe.yml"
 
           NAME=$(yq eval '.name' "$RECIPE_FILE")

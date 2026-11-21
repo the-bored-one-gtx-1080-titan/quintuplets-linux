@@ -25,12 +25,24 @@ jobs:
       matrix:
         arch: [x86_64, aarch64]
       fail-fast: false
+      max-parallel: 2
     timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check if package artifacts exist
+        id: check-artifacts
+        run: |
+          # Try to download packages; if none exist, skip ISO build
+          if gh api "repos/${{ github.repository }}/actions/artifacts" --jq '.artifacts[].name' 2>/dev/null | grep -q "^pkg-"; then
+            echo "artifacts_exist=true" >> $GITHUB_OUTPUT
+          else
+            echo "artifacts_exist=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Download all packages
+        if: steps.check-artifacts.outputs.artifacts_exist == 'true'
         uses: actions/download-artifact@v4
         with:
           pattern: pkg-*

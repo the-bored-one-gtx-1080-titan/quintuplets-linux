@@ -27,11 +27,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check if ISO artifacts exist
+        id: check-artifacts
+        run: |
+          if gh api "repos/${{ github.repository }}/actions/artifacts" --jq '.artifacts[].name' 2>/dev/null | grep -q "^iso-${{ matrix.arch }}"; then
+            echo "artifacts_exist=true" >> $GITHUB_OUTPUT
+          else
+            echo "artifacts_exist=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Download ISO
+        if: steps.check-artifacts.outputs.artifacts_exist == 'true'
         uses: actions/download-artifact@v4
         with:
           name: iso-${{ matrix.arch }}
           path: /tmp/iso
+
+      - name: Skip if no ISO available
+        if: steps.check-artifacts.outputs.artifacts_exist == 'false'
+        run: |
+          echo "No ISO artifacts available yet. Build ISOs first."
+          exit 0
 
       - name: Decompress ISO
         run: |

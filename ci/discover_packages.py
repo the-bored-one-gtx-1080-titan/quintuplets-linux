@@ -23,12 +23,11 @@ for r in recipes:
     name_to_recipe[name] = r
     indegree[name] = 0
 
+# Only use 'depends' (runtime package deps) for the build graph.
+# 'makedepends' are system build tools (gcc, meson, etc.) installed from the host.
 for r in recipes:
     name = r['name']
     for dep in r.get('depends', []):
-        graph[dep].append(name)
-        indegree[name] += 1
-    for dep in r.get('makedepends', []):
         graph[dep].append(name)
         indegree[name] += 1
 
@@ -51,7 +50,7 @@ if len(order) != len(recipes):
 levels = []
 name_to_level = {}
 for name in order:
-    deps = set(name_to_recipe[name].get('depends', []) + name_to_recipe[name].get('makedepends', []))
+    deps = set(name_to_recipe[name].get('depends', []))
     level = max([name_to_level.get(d, -1) for d in deps], default=-1) + 1
     name_to_level[name] = level
     while len(levels) <= level:

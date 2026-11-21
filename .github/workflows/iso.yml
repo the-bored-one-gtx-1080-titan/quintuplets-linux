@@ -73,23 +73,26 @@ Version=rolling
 
 [Output]
 Format=iso
-Output=quintuplets-${{ matrix.arch }}.iso
+Output=quintuplets-${ARCH}.iso
 
 [Content]
-Packages=base-files systemd linux kernel-firmware \\
-         busybox coreutils util-linux iproute2 \\
-         wlroots wayland wayland-protocols \\
-         foot netsurf \\
-         quintuplets-themes quintuplets-compositor \\
+Packages=base-files systemd linux kernel-firmware \
+         busybox coreutils util-linux iproute2 \
+         wlroots wayland wayland-protocols \
+         foot netsurf \
+         quintuplets-themes quintuplets-compositor \
          calamares
-Architecture=${{ matrix.arch }}
+Architecture=${ARCH}
 
 [Repository]
-Repository=https://github.com/${{ github.repository }}/releases/download/packages/${{ matrix.arch }}
+Repository=https://github.com/${REPO}/releases/download/packages/${ARCH}
 
 [Script]
 PostInstScript=postinst.sh
 EOF
+          sed -i "s/\${ARCH}/${{ matrix.arch }}/g" /tmp/mkosi/default.conf
+          sed -i "s/\${REPO}/${{ github.repository }}/g" /tmp/mkosi/default.conf
+          cat /tmp/mkosi/default.conf
 
       - name: Create post-install script
         run: |
@@ -125,6 +128,45 @@ fi
 
 # Initramfs
 mkinitcpio -P
+
+# Set hostname
+echo "quintuplets" > /etc/hostname
+
+# Hosts file
+cat > /etc/hosts << 'HOSTS'
+127.0.0.1   localhost
+::1         localhost
+127.0.1.1   quintuplets.localdomain quintuplets
+HOSTS
+
+# Locale
+echo "LANG=C.UTF-8" > /etc/locale.conf
+echo "en_US.UTF-8 UTF-8" > /etc/locale.gen
+locale-gen
+
+# Timezone
+ln -sf /usr/share/zoneinfo/UTC /etc/localtime
+
+# Font and keymap
+cat > /etc/vconsole.conf << 'VCONF'
+FONT=ter-v16b
+KEYMAP=us
+VCONF
+
+# Compositor autostart for quintuplets user
+mkdir -p /home/quintuplets/.config/autostart
+cat > /home/quintuplets/.config/autostart/quintuplets-compositor.desktop << 'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Quintuplets Compositor
+Exec=quintuplets-compositor
+Hidden=false
+X-GNOME-Autostart-enabled=true
+DESKTOP
+
+chown -R quintuplets:quintuplets /home/quintuplets/.config
+
+echo "Configuration complete!"
 EOF
           chmod +x /tmp/mkosi/postinst.sh
 

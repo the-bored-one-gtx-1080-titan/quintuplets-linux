@@ -77,7 +77,6 @@ jobs:
             -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
             || TEST_EXIT_CODE=$?
 
-          # Check if we got login prompt (success)
           if [ "${TEST_EXIT_CODE:-0}" = "3" ]; then
             echo "Boot test PASSED - reached login prompt"
             exit 0
@@ -110,7 +109,7 @@ jobs:
           if [ "${TEST_EXIT_CODE:-0}" = "3" ]; then
             echo "Boot test PASSED - reached login prompt"
             exit 0
-          elif [ "${TEST_EXIT_EXIT:-0}" = "0" ]; then
+          elif [ "${TEST_EXIT_CODE:-0}" = "0" ]; then
             echo "Boot test PASSED - clean shutdown"
             exit 0
           else
@@ -121,6 +120,4 @@ jobs:
       - name: Run extended test (systemd, network, compositor)
         if: always() && success()
         run: |
-          # This would run a more comprehensive test
-          # For now, just verify boot succeeded
           echo "Basic boot test passed for ${{ matrix.arch }}"

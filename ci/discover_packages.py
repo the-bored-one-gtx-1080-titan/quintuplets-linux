@@ -23,13 +23,18 @@ for r in recipes:
     name_to_recipe[name] = r
     indegree[name] = 0
 
+recipe_names = set(name_to_recipe.keys())
+
 # Only use 'depends' (runtime package deps) for the build graph.
 # 'makedepends' are system build tools (gcc, meson, etc.) installed from the host.
+# Only count deps that are actual recipes we build — missing deps are assumed
+# to be available from the host system.
 for r in recipes:
     name = r['name']
     for dep in r.get('depends', []):
-        graph[dep].append(name)
-        indegree[name] += 1
+        if dep in recipe_names:
+            graph[dep].append(name)
+            indegree[name] += 1
 
 # Topological sort (Kahn's algorithm)
 queue = deque([n for n in indegree if indegree[n] == 0])

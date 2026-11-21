@@ -1,17 +1,19 @@
-name: "libxkbcommon"
-version: "1.6.0"
-arch: ["x86_64", "aarch64"]
-depends: ["glibc", "xkeyboard-config"]
-makedepends: ["gcc", "meson", "ninja", "wayland", "wayland-protocols"]
+name: libxkbcommon
+version: 1.6.0
+arch:
+- x86_64
+- aarch64
+depends:
+- glibc
+makedepends:
+- gcc
+- meson
+- ninja
+- wayland
+- wayland-protocols
 source:
-  url: "https://xkbcommon.org/download/libxkbcommon-1.6.0.tar.xz"
-  sha256: "b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0"
-build: |
-  meson setup build \
-    --prefix=/usr \
-    --buildtype=release \
-    -Denable-docs=false \
-    -Denable-tools=true \
-    -Dxkb-config-root=/usr/share/X11/xkb
-  ninja -C build -j$(nproc)
-  DESTDIR=$PKGDIR ninja -C build install
+  url: https://xkbcommon.org/download/libxkbcommon-1.6.0.tar.xz
+  sha256: 0edc14eccdd391514458bc5f5a4b99863ed2d651e4dd761a90abf4f46ef99c2b
+build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Denable-docs=false\
+  \ \\\n  -Denable-tools=true \\\n  -Dxkb-config-root=/usr/share/X11/xkb\nninja -C\
+  \ build -j$(nproc)\nDESTDIR=$PKGDIR ninja -C build install"

@@ -1,12 +1,17 @@
-name: "wayland-protocols"
-version: "1.36"
-arch: ["x86_64", "aarch64"]
+name: wayland-protocols
+version: '1.36'
+arch:
+- x86_64
+- aarch64
 depends: []
-makedepends: ["meson", "ninja"]
+makedepends:
+- meson
+- ninja
 source:
-  url: "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.36/downloads/wayland-protocols-1.36.tar.xz"
-  sha256: "a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3"
-build: |
-  meson setup build --prefix=/usr --buildtype=release
+  url: https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.36/downloads/wayland-protocols-1.36.tar.xz
+  sha256: 71fd4de05e79f9a1ca559fac30c1f8365fa10346422f9fe795f74d77b9ef7e92
+build: 'meson setup build --prefix=/usr --buildtype=release
+
   ninja -C build -j$(nproc)
-  DESTDIR=$PKGDIR ninja -C build install
+
+  DESTDIR=$PKGDIR ninja -C build install'

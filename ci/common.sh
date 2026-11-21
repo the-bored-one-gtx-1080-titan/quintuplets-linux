@@ -15,12 +15,21 @@ warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*"; }
 success() { echo -e "${GREEN}[OK]${NC} $*"; }
 
-# Architecture mapping
+# Architecture mapping (matches crosstool-ng triplets produced by toolchain.yml)
 arch_triplet() {
   case "$1" in
-    x86_64) echo "x86_64-linux-gnu" ;;
-    aarch64) echo "aarch64-linux-gnu" ;;
+    x86_64) echo "x86_64-unknown-linux-gnu" ;;
+    aarch64) echo "aarch64-unknown-linux-gnu" ;;
     *) error "Unknown arch: $1"; exit 1 ;;
+  esac
+}
+
+# Build machine triplet (the runner arch, native)
+build_triplet() {
+  case "$(uname -m)" in
+    x86_64) echo "x86_64-unknown-linux-gnu" ;;
+    aarch64) echo "aarch64-unknown-linux-gnu" ;;
+    *) error "Unknown build arch: $(uname -m)"; exit 1 ;;
   esac
 }
 
@@ -44,9 +53,13 @@ fetch_source() {
 setup_cross_env() {
   local arch="$1"
   local triplet=$(arch_triplet "$arch")
+  local btriplet=$(build_triplet)
 
-  export CC="${triplet}-gcc"
-  export CXX="${triplet}-g++"
+  export CHOST="$triplet"
+  export CBUILD="$btriplet"
+  export ARCH="$arch"
+  export CC="ccache ${triplet}-gcc"
+  export CXX="ccache ${triplet}-g++"
   export AR="${triplet}-ar"
   export RANLIB="${triplet}-ranlib"
   export STRIP="${triplet}-strip"

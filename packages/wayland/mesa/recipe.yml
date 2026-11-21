@@ -1,30 +1,37 @@
-name: "mesa"
-version: "24.1.2"
-arch: ["x86_64", "aarch64"]
-depends: ["glibc", "libdrm", "libxshmfence", "libxxf86vm", "libxfixes", "libxext", "libxdamage", "expat", "zlib", "zstd", "llvm"]
-makedepends: ["gcc", "meson", "ninja", "python3-mako", "glslang", "spirv-tools", "vulkan-headers", "wayland-protocols", "xorgproto"]
+name: mesa
+version: 24.1.2
+arch:
+- x86_64
+- aarch64
+depends:
+- glibc
+- libdrm
+- libxshmfence
+- libxxf86vm
+- libxfixes
+- libxext
+- libxdamage
+- expat
+- zlib
+- zstd
+- llvm
+makedepends:
+- gcc
+- meson
+- ninja
+- python3-mako
+- glslang
+- spirv-tools
+- vulkan-headers
+- wayland-protocols
+- xorgproto
 source:
-  url: "https://archive.mesa3d.org/mesa-24.1.2.tar.xz"
-  sha256: "c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5"
-build: |
-  meson setup build \
-    --prefix=/usr \
-    --buildtype=release \
-    -Dplatforms=drm,x11,surfaceless \
-    -Dgallium-drivers=swrast,virgl,llvmpipe \
-    -Dvulkan-drivers=amd,intel,swrast,broadcom \
-    -Degl=enabled \
-    -Dgles1=enabled \
-    -Dgles2=enabled \
-    -Dopengl=true \
-    -Dshared-glapi=enabled \
-    -Dllvm=enabled \
-    -Dvalgrind=false \
-    -Dtools= \
-    -Ddocs=false \
-    -Dinstall-tests=false
-  ninja -C build -j$(nproc)
-  DESTDIR=$PKGDIR ninja -C build install
-  # Strip to save space
-  find $PKGDIR/usr/lib -name "*.so*" -exec ${STRIP} --strip-unneeded {} \;
-  rm -rf $PKGDIR/usr/include
+  url: https://archive.mesa3d.org/mesa-24.1.2.tar.xz
+  sha256: a2c584c8d57d3bd8ba11790a6e9ae3713f8821df96c059b78afb29dd975c9f45
+build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Dplatforms=drm,x11,surfaceless\
+  \ \\\n  -Dgallium-drivers=swrast,virgl,llvmpipe \\\n  -Dvulkan-drivers=amd,intel,swrast,broadcom\
+  \ \\\n  -Degl=enabled \\\n  -Dgles1=enabled \\\n  -Dgles2=enabled \\\n  -Dopengl=true\
+  \ \\\n  -Dshared-glapi=enabled \\\n  -Dllvm=enabled \\\n  -Dvalgrind=false \\\n\
+  \  -Dtools= \\\n  -Ddocs=false \\\n  -Dinstall-tests=false\nninja -C build -j$(nproc)\n\
+  DESTDIR=$PKGDIR ninja -C build install\n# Strip to save space\nfind $PKGDIR/usr/lib\
+  \ -name \"*.so*\" -exec ${STRIP} --strip-unneeded {} \\;\nrm -rf $PKGDIR/usr/include"

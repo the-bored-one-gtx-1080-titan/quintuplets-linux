@@ -1,38 +1,29 @@
-name: "linux"
-version: "6.10.5"
-arch: ["x86_64", "aarch64"]
-depends: ["glibc"]
-makedepends: ["gcc", "bc", "flex", "bison", "libssl-dev", "libelf-dev"]
+name: linux
+version: 6.10.5
+arch:
+- x86_64
+- aarch64
+depends:
+- glibc
+makedepends:
+- gcc
+- bc
+- flex
+- bison
+- libssl-dev
+- libelf-dev
 source:
-  url: "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.10.5.tar.xz"
-  sha256: "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2"
-build: |
-  # x86_64 config
-  if [ "$ARCH" = "x86_64" ]; then
-    make x86_64_defconfig
-  else
-    # Pi 4 (BCM2711) config
-    make bcm2711_defconfig
-  fi
-
-  # Minimal config for compact size
-  cat config.frag >> .config
-
-  make -j$(nproc) ARCH=${ARCH} CROSS_COMPILE=${CHOST}-
-  make ARCH=${ARCH} CROSS_COMPILE=${CHOST}- INSTALL_MOD_PATH=$PKGDIR modules_install
-  make ARCH=${ARCH} CROSS_COMPILE=${CHOST}- INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST} headers_install
-
-  # Install kernel image
-  if [ "$ARCH" = "x86_64" ]; then
-    cp arch/x86/boot/bzImage $PKGDIR/boot/vmlinuz-linux
-  else
-    cp arch/arm64/boot/Image $PKGDIR/boot/Image
-    # Pi 4 DTBs
-    cp arch/arm64/boot/dts/broadcom/bcm2711*.dtb $PKGDIR/boot/
-  fi
-
-  # Strip modules
-  find $PKGDIR/lib/modules -name "*.ko" -exec ${STRIP} --strip-debug {} \;
-  # Remove documentation and firmware (separate package)
-  rm -rf $PKGDIR/lib/modules/$(make -s kernelrelease)/build
-  rm -rf $PKGDIR/lib/modules/$(make -s kernelrelease)/source
+  url: https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.10.5.tar.xz
+  sha256: 30909eb2e0434dce97a93cd97ed0dfab7688a124bc3ebc3ecf6c776de09ccc0b
+build: "# x86_64 config\nif [ \"$ARCH\" = \"x86_64\" ]; then\n  make x86_64_defconfig\n\
+  else\n  # Pi 4 (BCM2711) config\n  make bcm2711_defconfig\nfi\n\n# Minimal config\
+  \ for compact size\ncat config.frag >> .config\n\nmake -j$(nproc) ARCH=${ARCH} CROSS_COMPILE=${CHOST}-\n\
+  make ARCH=${ARCH} CROSS_COMPILE=${CHOST}- INSTALL_MOD_PATH=$PKGDIR modules_install\n\
+  make ARCH=${ARCH} CROSS_COMPILE=${CHOST}- INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST}\
+  \ headers_install\n\n# Install kernel image\nif [ \"$ARCH\" = \"x86_64\" ]; then\n\
+  \  cp arch/x86/boot/bzImage $PKGDIR/boot/vmlinuz-linux\nelse\n  cp arch/arm64/boot/Image\
+  \ $PKGDIR/boot/Image\n  # Pi 4 DTBs\n  cp arch/arm64/boot/dts/broadcom/bcm2711*.dtb\
+  \ $PKGDIR/boot/\nfi\n\n# Strip modules\nfind $PKGDIR/lib/modules -name \"*.ko\"\
+  \ -exec ${STRIP} --strip-debug {} \\;\n# Remove documentation and firmware (separate\
+  \ package)\nrm -rf $PKGDIR/lib/modules/$(make -s kernelrelease)/build\nrm -rf $PKGDIR/lib/modules/$(make\
+  \ -s kernelrelease)/source"

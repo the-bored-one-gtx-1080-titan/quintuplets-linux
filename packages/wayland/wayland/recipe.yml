@@ -1,18 +1,21 @@
-name: "wayland"
-version: "1.23.0"
-arch: ["x86_64", "aarch64"]
-depends: ["glibc", "libffi", "expat", "libxml2"]
-makedepends: ["gcc", "meson", "ninja", "wayland-protocols"]
+name: wayland
+version: 1.23.0
+arch:
+- x86_64
+- aarch64
+depends:
+- glibc
+- libffi
+- expat
+- libxml2
+makedepends:
+- gcc
+- meson
+- ninja
+- wayland-protocols
 source:
-  url: "https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.23.0/downloads/wayland-1.23.0.tar.xz"
-  sha256: "f1e2d3c4b5a6f7e8d9c0b1a2f3e4d5c6b7a8f9e0d1c2b3a4f5e6d7c8b9a0f1e2"
-build: |
-  meson setup build \
-    --prefix=/usr \
-    --buildtype=release \
-    -Ddocumentation=false \
-    -Ddtd_validation=false \
-    -Dtests=false
-  ninja -C build -j$(nproc)
-  DESTDIR=$PKGDIR ninja -C build install
-  rm -rf $PKGDIR/usr/share/man
+  url: https://gitlab.freedesktop.org/wayland/wayland/-/releases/1.23.0/downloads/wayland-1.23.0.tar.xz
+  sha256: 05b3e1574d3e67626b5974f862f36b5b427c7ceeb965cb36a4e6c2d342e45ab2
+build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Ddocumentation=false\
+  \ \\\n  -Ddtd_validation=false \\\n  -Dtests=false\nninja -C build -j$(nproc)\n\
+  DESTDIR=$PKGDIR ninja -C build install\nrm -rf $PKGDIR/usr/share/man"

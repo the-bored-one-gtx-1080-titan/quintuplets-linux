@@ -24,11 +24,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            gawk wget git diffstat unzip texinfo gcc build-essential \
+            gawk wget git diffstat unzip texinfo gcc g++ build-essential \
             chrpath socat cpio python3 python3-pip python3-pexpect \
             xz-utils debianutils iputils-ping python3-git python3-jinja2 \
-            libegl1-mesa libsdl1.2-dev pylint3 xterm python3-subunit \
-            mesa-common-dev zstd liblz4-tool
+            libsdl1.2-dev xterm python3-subunit zstd
 
       - name: Setup crosstool-ng
         run: |
@@ -51,7 +50,7 @@ jobs:
           fi
 
           # Custom config for glibc, static linking support
-          cat toolchain/config.frag >> .config
+          cat ../toolchain/config.frag >> .config
 
           ct-ng olddefconfig
 

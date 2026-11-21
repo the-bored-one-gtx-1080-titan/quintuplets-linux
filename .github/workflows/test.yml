@@ -75,6 +75,7 @@ jobs:
             -no-reboot \
             -watchdog i6300esb \
             -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
+            | tee /tmp/boot-log.txt \
             || TEST_EXIT_CODE=$?
 
           if [ "${TEST_EXIT_CODE:-0}" = "3" ]; then
@@ -91,7 +92,9 @@ jobs:
       - name: Run boot test (aarch64)
         if: matrix.arch == 'aarch64'
         run: |
-          # For Pi 4, use virt machine with UEFI
+          # For Pi 4, use virt machine with UEFI.
+          # NOTE: isa-debug-exit is x86-only and unavailable on aarch64, so we
+          # capture serial output and check for a login prompt instead.
           timeout 120 qemu-system-aarch64 \
             -m 2G \
             -cpu cortex-a72 \
@@ -103,10 +106,10 @@ jobs:
             -serial mon:stdio \
             -no-reboot \
             -watchdog i6300esb \
-            -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
+            | tee /tmp/boot-log.txt \
             || TEST_EXIT_CODE=$?
 
-          if [ "${TEST_EXIT_CODE:-0}" = "3" ]; then
+          if grep -qi "login:" /tmp/boot-log.txt; then
             echo "Boot test PASSED - reached login prompt"
             exit 0
           elif [ "${TEST_EXIT_CODE:-0}" = "0" ]; then
@@ -120,4 +123,9 @@ jobs:
       - name: Run extended test (systemd, network, compositor)
         if: always() && success()
         run: |
-          echo "Basic boot test passed for ${{ matrix.arch }}"
+          echo "Extended checks for ${{ matrix.arch }}:"
+          if [ -f /tmp/boot-log.txt ] && grep -qi "login:" /tmp/boot-log.txt; then
+            echo "systemd reached multi-user target / login prompt"
+          else
+            echo "No login prompt detected in boot log"
+          fi

@@ -1,11 +1,13 @@
-name: "linux-headers"
-version: "6.10.5"
-arch: ["x86_64", "aarch64"]
+name: linux-headers
+version: 6.10.5
+arch:
+- x86_64
+- aarch64
 depends: []
 makedepends: []
 source:
-  url: "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.10.5.tar.xz"
-  sha256: "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2"
-build: |
-  make mrproper
-  make ARCH=${ARCH} INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST} headers_install
+  url: https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.10.5.tar.xz
+  sha256: 30909eb2e0434dce97a93cd97ed0dfab7688a124bc3ebc3ecf6c776de09ccc0b
+build: 'make mrproper
+
+  make ARCH=${ARCH} INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST} headers_install'

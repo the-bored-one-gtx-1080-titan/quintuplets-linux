@@ -46,6 +46,10 @@ jobs:
           if [ -f /opt/toolchains/aarch64/toolchain-aarch64.tar.zst ]; then
             sudo tar --zstd -xf /opt/toolchains/aarch64/toolchain-aarch64.tar.zst -C /opt/cross
           fi
+          # Add cross-compiler bin to PATH
+          for d in /opt/cross/*/bin; do
+            [ -d "$d" ] && echo "$d" >> $GITHUB_PATH
+          done
 
       - name: Install build dependencies
         run: |
@@ -54,7 +58,15 @@ jobs:
             meson ninja-build cmake pkg-config \
             python3 python3-pip \
             libssl-dev zlib1g-dev libelf-dev \
-            bison flex bc
+            bison flex bc \
+            ccache yq bzip2 xz-utils curl tar
+
+      - name: Install yq (mikefarah) if missing
+        run: |
+          if ! command -v yq >/dev/null 2>&1; then
+            wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.2/yq_linux_amd64
+            chmod +x /usr/local/bin/yq
+          fi
 
       - name: Setup ccache
         uses: actions/cache@v4
@@ -69,6 +81,7 @@ jobs:
           GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
           source ci/common.sh
+          export CCACHE_DIR=~/.ccache
 
           while IFS='|' read -r pkg path arch; do
             [ -z "$pkg" ] && continue
@@ -81,10 +94,8 @@ jobs:
             SOURCE_SHA256=$(yq eval '.source.sha256' "$RECIPE_FILE")
             BUILD_SCRIPT=$(yq eval '.build' "$RECIPE_FILE")
 
-            triplet=$(arch_triplet "$arch")
-            export CC="ccache ${triplet}-gcc"
-            export CXX="ccache ${triplet}-g++"
-            export CCACHE_DIR=~/.ccache
+            # Configure cross-compilation environment (sets ARCH, CHOST, CBUILD, STRIP, CC, CXX)
+            setup_cross_env "$arch"
 
             BUILD_DIR=$(mktemp -d)
             PKGDIR="$BUILD_DIR/pkg"
@@ -92,9 +103,45 @@ jobs:
             mkdir -p "$PKGDIR" "$SRCDIR"
 
             # Fetch and verify source
-            curl -L -o "$SRCDIR/source.tar.gz" "$SOURCE_URL"
-            echo "$SOURCE_SHA256  $SRCDIR/source.tar.gz" | sha256sum -c -
-            tar -xzf "$SRCDIR/source.tar.gz" -C "$SRCDIR" --strip-components=1
+            SOURCE_FILE="$SRCDIR/source"
+            if [[ "$SOURCE_URL" == file://* ]]; then
+              LOCAL_PATH="${SOURCE_URL#file://}"
+              # Resolve local source relative to the workspace checkout if the
+              # literal path doesn't exist (e.g. host-specific paths in recipes).
+              if [ ! -e "$LOCAL_PATH" ] && [ -n "$GITHUB_WORKSPACE" ] && [ -e "$GITHUB_WORKSPACE/$LOCAL_PATH" ]; then
+                LOCAL_PATH="$GITHUB_WORKSPACE/$LOCAL_PATH"
+              fi
+              if [ -d "$LOCAL_PATH" ]; then
+                cp -r "$LOCAL_PATH/." "$SRCDIR/"
+                echo "[INFO] Copied local source directory for $pkg"
+              elif [ -e "$LOCAL_PATH" ]; then
+                cp "$LOCAL_PATH" "$SOURCE_FILE"
+              else
+                echo "[ERROR] Local source not found: $SOURCE_URL" >&2
+                exit 1
+              fi
+            else
+              curl -L -o "$SOURCE_FILE" "$SOURCE_URL"
+              if [ "$SOURCE_SHA256" != "local-source" ] && [ -n "$SOURCE_SHA256" ]; then
+                echo "$SOURCE_SHA256  $SOURCE_FILE" | sha256sum -c -
+              else
+                echo "[INFO] Skipping sha256 check for local source: $pkg"
+              fi
+            fi
+
+            # Copy any recipe-local config.frag into the source tree (e.g. kernel config)
+            if [ -f "$path/config.frag" ]; then
+              cp "$path/config.frag" "$SRCDIR/config.frag"
+            fi
+
+            # Extract (auto-detect compression by extension); skip for directory copies
+            if [[ "$SOURCE_URL" != file://* ]] || [ ! -d "${SOURCE_URL#file://}" ]; then
+              case "$SOURCE_URL" in
+                *.tar.bz2|*.tbz2) tar -xjf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+                *.tar.xz|*.txz)   tar -xJf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+                *.tar.gz|*.tgz|*) tar -xzf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+              esac
+            fi
 
             # Run build
             cd "$SRCDIR"

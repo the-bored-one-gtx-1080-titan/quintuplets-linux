@@ -7,8 +7,7 @@ source:
   url: "file:///home/mint/claude/quintuplets-linux/compositor"
   sha256: "local-source"
 build: |
-  # This is our custom compositor - source is local
-  cp -r /home/mint/claude/quintuplets-linux/compositor/* .
+  # Source tree was already copied into SRCDIR from the local source URL
   meson setup build \
     --prefix=/usr \
     --buildtype=release \

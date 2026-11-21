@@ -34,7 +34,7 @@ jobs:
       - name: Check if package artifacts exist
         id: check-artifacts
         run: |
-          if gh api "repos/${{ github.repository }}/actions/artifacts" --jq '.artifacts[].name' 2>/dev/null | grep -q "^pkg-"; then
+          if gh api "repos/${{ github.repository }}/actions/artifacts" --jq '.artifacts[].name' 2>/dev/null | grep -q "^all-packages$"; then
             echo "artifacts_exist=true" >> $GITHUB_OUTPUT
           else
             echo "artifacts_exist=false" >> $GITHUB_OUTPUT
@@ -44,9 +44,8 @@ jobs:
         if: steps.check-artifacts.outputs.artifacts_exist == 'true'
         uses: actions/download-artifact@v4
         with:
-          pattern: pkg-*
+          name: all-packages
           path: /tmp/packages
-          merge-multiple: true
 
       - name: Organize packages by arch
         run: |

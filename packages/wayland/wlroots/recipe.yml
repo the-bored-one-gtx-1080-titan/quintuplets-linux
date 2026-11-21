@@ -1,21 +1,26 @@
-name: "wlroots"
-version: "0.17.4"
-arch: ["x86_64", "aarch64"]
-depends: ["glibc", "wayland", "libinput", "libxkbcommon", "opengl", "gbm", "pixman", "libdrm", "libseat", "xwayland"]
-makedepends: ["gcc", "meson", "ninja", "wayland-protocols", "vulkan-headers"]
+name: wlroots
+version: 0.17.4
+arch:
+- x86_64
+- aarch64
+depends:
+- glibc
+- wayland
+- libinput
+- libxkbcommon
+- pixman
+- libdrm
+- seatd
+makedepends:
+- gcc
+- meson
+- ninja
+- wayland-protocols
+- vulkan-headers
 source:
-  url: "https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/0.17.4/downloads/wlroots-0.17.4.tar.gz"
-  sha256: "b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4"
-build: |
-  meson setup build \
-    --prefix=/usr \
-    --buildtype=release \
-    -Dexamples=false \
-    -Dbackends=drm,libinput,x11 \
-    -Drenderers=gles2,vulkan \
-    -Dxwayland=enabled \
-    -Ddefault_library=shared
-  ninja -C build -j$(nproc)
-  DESTDIR=$PKGDIR ninja -C build install
-  rm -rf $PKGDIR/usr/include
-  rm -rf $PKGDIR/usr/lib/pkgconfig
+  url: https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/0.17.4/downloads/wlroots-0.17.4.tar.gz
+  sha256: d3190d19d03446955e68a92c77d4c74af78384b0db39a85a0b1582adc80f36d1
+build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Dexamples=false\
+  \ \\\n  -Dbackends=drm,libinput,x11 \\\n  -Drenderers=gles2,vulkan \\\n  -Dxwayland=enabled\
+  \ \\\n  -Ddefault_library=shared\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja\
+  \ -C build install\nrm -rf $PKGDIR/usr/include\nrm -rf $PKGDIR/usr/lib/pkgconfig"

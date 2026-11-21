@@ -17,6 +17,7 @@ on:
     paths:
       - 'packages/**'
       - '.github/workflows/packages.yml'
+      - 'ci/**'
 
 jobs:
   discover-packages:

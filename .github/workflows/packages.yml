@@ -146,36 +146,8 @@ jobs:
           mv *-x86_64.pkg.tar.zst repo/x86_64/ 2>/dev/null || true
           mv *-aarch64.pkg.tar.zst repo/aarch64/ 2>/dev/null || true
 
-          # Generate package database (simplified)
-          for arch in x86_64 aarch64; do
-            cd repo/$arch
-            # Create a simple index.json
-            python3 << 'PYEOF'
-import json, os, subprocess, tarfile
-
-packages = []
-for f in os.listdir('.'):
-    if f.endswith('.pkg.tar.zst'):
-        # Extract metadata from package
-        with tarfile.open(f, 'r:zstd') as tf:
-            # Assume .PKGINFO exists
-            try:
-                pkginfo = tf.extractfile('.PKGINFO').read().decode()
-                pkg = {}
-                for line in pkginfo.split('\n'):
-                    if ' = ' in line:
-                        k, v = line.split(' = ', 1)
-                        pkg[k] = v
-                pkg['filename'] = f
-                packages.append(pkg)
-            except:
-                pass
-
-with open('index.json', 'w') as out:
-    json.dump(packages, out, indent=2)
-PYEOF
-            cd ../..
-          done
+          # Generate package database
+          python3 "$GITHUB_WORKSPACE/ci/generate_repo_index.py"
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3

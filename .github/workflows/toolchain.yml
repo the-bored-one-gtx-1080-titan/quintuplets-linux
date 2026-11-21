@@ -51,18 +51,7 @@ jobs:
           fi
 
           # Custom config for glibc, static linking support
-          cat >> .config << 'EOF'
-          CT_GLIBC_VERSION="2.39"
-          CT_GCC_VERSION="14.2.0"
-          CT_BINUTILS_VERSION="2.42"
-          CT_LINUX_VERSION="6.10"
-          CT_THREADS="posix"
-          CT_SHARED_LIBS=y
-          CT_STATIC_TOOLCHAIN=y
-          CT_CC_LANG_CXX=y
-          CT_CC_LANG_FORTRAN=n
-          CT_CC_LANG_GOLANG=n
-          EOF
+          cat toolchain/config.frag >> .config
 
           ct-ng olddefconfig
 

@@ -38,13 +38,18 @@ jobs:
         continue-on-error: true
 
       - name: Install toolchains
+        continue-on-error: true
         run: |
           sudo mkdir -p /opt/cross
           if [ -f /opt/toolchains/x86_64/toolchain-x86_64.tar.zst ]; then
-            sudo tar --zstd -xf /opt/toolchains/x86_64/toolchain-x86_64.tar.zst -C /opt/cross
+            sudo tar --zstd -xf /opt/toolchains/x86_64/toolchain-x86_64.tar.zst -C /opt/cross || echo "WARNING: Failed to extract x86_64 toolchain"
+          else
+            echo "WARNING: x86_64 toolchain tarball not found - cross builds will fail"
           fi
           if [ -f /opt/toolchains/aarch64/toolchain-aarch64.tar.zst ]; then
-            sudo tar --zstd -xf /opt/toolchains/aarch64/toolchain-aarch64.tar.zst -C /opt/cross
+            sudo tar --zstd -xf /opt/toolchains/aarch64/toolchain-aarch64.tar.zst -C /opt/cross || echo "WARNING: Failed to extract aarch64 toolchain"
+          else
+            echo "WARNING: aarch64 toolchain tarball not found - cross builds will fail"
           fi
           # Add cross-compiler bin to PATH
           for d in /opt/cross/*/bin; do

@@ -64,18 +64,17 @@ jobs:
             python3 python3-pip python3-mako \
             libssl-dev zlib1g-dev libelf-dev \
             bison flex bc \
-            ccache yq bzip2 xz-utils curl tar \
+            ccache bzip2 xz-utils curl tar \
             scdoc valgrind check doxygen \
             spirv-tools libvulkan-dev \
             libcap-dev libseccomp-dev libkmod-dev \
             libmtdev-dev libevdev-dev libwacom-dev
 
-      - name: Install yq (mikefarah) if missing
+      - name: Install yq (mikefarah)
         run: |
-          if ! command -v yq >/dev/null 2>&1; then
-            wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.2/yq_linux_amd64
-            chmod +x /usr/local/bin/yq
-          fi
+          # apt's yq (kislyuk) is incompatible with mikefarah/yq syntax; always install mikefarah/yq
+          wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.2/yq_linux_amd64
+          chmod +x /usr/local/bin/yq
 
       - name: Setup ccache
         uses: actions/cache@v4

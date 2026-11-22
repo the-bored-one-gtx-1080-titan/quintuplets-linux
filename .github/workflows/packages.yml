@@ -66,8 +66,8 @@ jobs:
             bison flex bc \
             ccache yq bzip2 xz-utils curl tar \
             scdoc valgrind check doxygen \
-            glslang spirv-tools vulkan-headers \
-            libcap-dev libseccomp-dev libkmod-dev libutil-linux-dev \
+            spirv-tools libvulkan-dev \
+            libcap-dev libseccomp-dev libkmod-dev \
             libmtdev-dev libevdev-dev libwacom-dev
 
       - name: Install yq (mikefarah) if missing

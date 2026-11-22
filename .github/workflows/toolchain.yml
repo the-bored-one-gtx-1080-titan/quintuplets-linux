@@ -51,7 +51,7 @@ jobs:
           fi
 
           # Custom config for glibc, static linking support
-          cat ../toolchain/config.frag >> .config
+          cat ../config.frag >> .config
 
           ct-ng olddefconfig
 

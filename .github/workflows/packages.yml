@@ -68,7 +68,8 @@ jobs:
             scdoc valgrind check doxygen \
             spirv-tools libvulkan-dev \
             libcap-dev libseccomp-dev libkmod-dev \
-            libmtdev-dev libevdev-dev libwacom-dev
+            libmtdev-dev libevdev-dev libwacom-dev \
+            libwayland-bin
 
       - name: Install yq (mikefarah)
         run: |

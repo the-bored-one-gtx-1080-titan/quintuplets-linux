@@ -96,10 +96,14 @@ jobs:
             ccache-v1-
 
       - name: Filter build order by architecture
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.arch != 'both'
         run: |
-          grep -E "\|${{ github.event.inputs.arch }}$" ci/build-order.txt > ci/build-order-${{ github.event.inputs.arch }}.txt
-          mv ci/build-order-${{ github.event.inputs.arch }}.txt ci/build-order.txt
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            arch="${{ github.event.inputs.arch }}"
+          else
+            arch="x86_64"
+          fi
+          grep -E "\|${arch}$" ci/build-order.txt > ci/build-order-${arch}.txt
+          mv ci/build-order-${arch}.txt ci/build-order.txt
           cat ci/build-order.txt
 
       - name: Build all packages from order file
@@ -180,8 +184,8 @@ jobs:
 
             echo "=== Built $PKG_FILE ==="
 
-            # Cleanup
-            cd /
+            # Cleanup (return to workspace so relative recipe paths resolve)
+            cd "$GITHUB_WORKSPACE"
             rm -rf "$BUILD_DIR"
           done < ci/build-order.txt
 

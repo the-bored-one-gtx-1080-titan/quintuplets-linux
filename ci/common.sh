@@ -69,6 +69,10 @@ setup_cross_env() {
     export STRIP="strip"
     export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
 
+    # Multiarch include path where Ubuntu keeps kernel headers (asm/, etc.)
+    MULTIARCH_INCLUDE="/usr/include/$(uname -m)-linux-gnu"
+    export MULTIARCH_INCLUDE
+
     # For native builds, glibc's --with-headers=/usr/${CHOST}/include doesn't
     # exist on Ubuntu; kernel headers are at /usr/include. Symlink so glibc
     # finds linux/ and asm/ subdirs directly.

@@ -2,6 +2,13 @@ name: Build Packages
 
 on:
   workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Target architecture to build'
+        required: true
+        type: choice
+        options: [both, x86_64, aarch64]
+        default: 'both'
   push:
     paths:
       - 'packages/**'
@@ -84,6 +91,13 @@ jobs:
           key: ccache-v1-${{ github.run_number }}
           restore-keys: |
             ccache-v1-
+
+      - name: Filter build order by architecture
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.arch != 'both'
+        run: |
+          grep -E "\|${{ github.event.inputs.arch }}$" ci/build-order.txt > ci/build-order-${{ github.event.inputs.arch }}.txt
+          mv ci/build-order-${{ github.event.inputs.arch }}.txt ci/build-order.txt
+          cat ci/build-order.txt
 
       - name: Build all packages from order file
         env:

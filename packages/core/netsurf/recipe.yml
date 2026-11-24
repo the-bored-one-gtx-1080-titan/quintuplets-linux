@@ -16,12 +16,12 @@ source:
   sha256: c28a626aefee428d053b13f88b5c440922245976522d12eaf137cfd32d201cb2
 build: '# NetSurf uses its own build system
 
-  make TARGET=framebuffer PREFIX=/usr
+  CFLAGS="${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration" make TARGET=framebuffer PREFIX=/usr
 
-  make TARGET=framebuffer PREFIX=/usr DESTDIR=$PKGDIR install
+  CFLAGS="${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration" make TARGET=framebuffer PREFIX=/usr DESTDIR=$PKGDIR install
 
   # Also build GTK version for Wayland
 
-  make TARGET=gtk3 PREFIX=/usr
+  CFLAGS="${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration" make TARGET=gtk3 PREFIX=/usr
 
-  make TARGET=gtk3 PREFIX=/usr DESTDIR=$PKGDIR install'
+  CFLAGS="${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration" make TARGET=gtk3 PREFIX=/usr DESTDIR=$PKGDIR install'

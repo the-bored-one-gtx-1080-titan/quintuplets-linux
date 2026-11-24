@@ -69,11 +69,13 @@ setup_cross_env() {
     export STRIP="strip"
     export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
 
-    # For native builds, kernel headers (with asm/ subdirs) live at the
-    # multiarch include dir. Add it to CFLAGS so glibc finds asm/ headers.
-    export MULTIARCH_INCLUDE="/usr/include/$(uname -m)-linux-gnu"
+    # For native builds, glibc's --with-headers=/usr/${CHOST}/include doesn't
+    # exist on Ubuntu; kernel headers are at /usr/include. Symlink so glibc
+    # finds linux/ and asm/ subdirs directly.
     sudo mkdir -p "/usr/${CHOST}"
-    sudo ln -sfn "$MULTIARCH_INCLUDE" "/usr/${CHOST}/include" 2>/dev/null || true
+    sudo ln -sfn /usr/include "/usr/${CHOST}/include" 2>/dev/null || true
+    # Ensure asm/ headers are reachable via the include path
+    sudo ln -sfn x86_64-linux-gnu/asm /usr/include/asm 2>/dev/null || true
   else
     export CC="ccache ${triplet}-gcc"
     export CXX="ccache ${triplet}-g++"

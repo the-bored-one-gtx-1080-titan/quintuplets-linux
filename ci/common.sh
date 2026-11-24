@@ -68,6 +68,12 @@ setup_cross_env() {
     export RANLIB="ranlib"
     export STRIP="strip"
     export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
+
+    # glibc expects kernel headers at /usr/${CHOST}/include; for native builds
+    # that path doesn't exist, so point it at the system headers via symlink.
+    # Requires linux-libc-dev to be installed on the runner.
+    sudo mkdir -p "/usr/${CHOST}"
+    sudo ln -sfn /usr/include "/usr/${CHOST}/include" 2>/dev/null || true
   else
     export CC="ccache ${triplet}-gcc"
     export CXX="ccache ${triplet}-g++"

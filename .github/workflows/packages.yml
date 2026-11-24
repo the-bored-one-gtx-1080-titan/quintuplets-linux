@@ -79,6 +79,7 @@ jobs:
             spirv-tools libvulkan-dev \
             libcap-dev libseccomp-dev libkmod-dev \
             libmtdev-dev libevdev-dev libwacom-dev \
+            libpciaccess-dev \
             libwayland-bin libwayland-dev
 
       - name: Install yq (mikefarah)

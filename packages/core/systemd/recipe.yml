@@ -25,8 +25,8 @@ build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -D
   \ \\\n  -Dmicrohttpd=false \\\n  -Dqrencode=false \\\n  -Dtpm=false \\\n  -Dhibernate=false\
   \ \\\n  -Dcoredump=false \\\n  -Dnss-myhostname=false \\\n  -Dnss-mymachines=false\
   \ \\\n  -Dnss-resolve=false \\\n  -Dnss-systemd=false \\\n  -Dpam=false \\\n  -Dpamconfdir=no\
-  \ \\\n  -Dsysvinit-path= \\\n  -Dsysvrcnd-path= \\\n  -Ddefault-kernel-commandline=\
-  \ \\\n  -Ddefault-locale=C.UTF-8\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja\
+  \ \\\n  -Dsysvinit-path= \\\n  -Dsysvrcnd-path= \
+  -Ddefault-locale=C.UTF-8\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja\
   \ -C build install\n# Remove unnecessary files\nrm -rf $PKGDIR/usr/share/man\nrm\
   \ -rf $PKGDIR/usr/share/doc\nrm -rf $PKGDIR/usr/share/pkgconfig\nrm -rf $PKGDIR/usr/include\n\
   # Keep only essential units\nfind $PKGDIR/usr/lib/systemd -name \"*.service\" -o\

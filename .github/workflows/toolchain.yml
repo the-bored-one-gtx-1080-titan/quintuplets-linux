@@ -16,14 +16,8 @@ on:
 
 jobs:
   build-toolchain:
-    name: Build ${{ matrix.arch }} toolchain
+    name: Build toolchain
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        arch: [x86_64, aarch64]
-      fail-fast: false
-      max-parallel: 1
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.arch == 'both' || github.event.inputs.arch == matrix.arch
     timeout-minutes: 120
     steps:
       - name: Checkout
@@ -48,44 +42,61 @@ jobs:
           make -j$(nproc)
           sudo make install
 
-      - name: Configure toolchain for ${{ matrix.arch }}
+      - name: Determine architectures to build
+        id: arches
         run: |
-          mkdir -p toolchain/build-${{ matrix.arch }}
-          cd toolchain/build-${{ matrix.arch }}
-
-          if [ "${{ matrix.arch }}" = "x86_64" ]; then
-            ct-ng x86_64-unknown-linux-gnu
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.arch }}" != "both" ]; then
+            echo "archs=${{ github.event.inputs.arch }}" >> $GITHUB_OUTPUT
           else
-            ct-ng aarch64-unknown-linux-gnu
+            echo "archs=x86_64 aarch64" >> $GITHUB_OUTPUT
           fi
 
-          # Custom config for glibc, static linking support
-          cat ../config.frag >> .config
-
-          ct-ng olddefconfig
-
-      - name: Build toolchain
+      - name: Build toolchains
         run: |
-          cd toolchain/build-${{ matrix.arch }}
-          ct-ng build.$(nproc)
+          for arch in ${{ steps.arches.outputs.archs }}; do
+            echo "=== Building toolchain for $arch ==="
 
-      - name: Package toolchain
-        run: |
-          cd toolchain/build-${{ matrix.arch }}
-          TOOLCHAIN_DIR="${HOME}/x-tools/${{ matrix.arch }}-unknown-linux-gnu"
-          tar --zstd -cf "toolchain-${{ matrix.arch }}.tar.zst" -C "${HOME}/x-tools" .
+            if [ "$arch" = "x86_64" ]; then
+              ct_target=x86_64-unknown-linux-gnu
+            else
+              ct_target=aarch64-unknown-linux-gnu
+            fi
 
-      - name: Upload toolchain artifact
+            mkdir -p toolchain/build-$arch
+            cd toolchain/build-$arch
+
+            ct-ng $ct_target
+
+            # Custom config for glibc, static linking support
+            cat ../config.frag >> .config
+
+            ct-ng olddefconfig
+            ct-ng build.$(nproc)
+
+            # Package only this arch's toolchain
+            tar --zstd -cf "${GITHUB_WORKSPACE}/toolchain-${arch}.tar.zst" -C "${HOME}/x-tools" "${ct_target}"
+
+            cd "${GITHUB_WORKSPACE}"
+          done
+
+      - name: Upload toolchain-x86_64 artifact
+        if: >
+          github.event_name != 'workflow_dispatch' ||
+          github.event.inputs.arch == 'both' ||
+          github.event.inputs.arch == 'x86_64'
         uses: actions/upload-artifact@v4
         with:
-          name: toolchain-${{ matrix.arch }}
-          path: toolchain/build-${{ matrix.arch }}/toolchain-${{ matrix.arch }}.tar.zst
+          name: toolchain-x86_64
+          path: toolchain-x86_64.tar.zst
           retention-days: 30
 
-      - name: Cache toolchain
-        uses: actions/cache@v4
+      - name: Upload toolchain-aarch64 artifact
+        if: >
+          github.event_name != 'workflow_dispatch' ||
+          github.event.inputs.arch == 'both' ||
+          github.event.inputs.arch == 'aarch64'
+        uses: actions/upload-artifact@v4
         with:
-          path: ~/.crosstool-ng
-          key: crosstool-ng-${{ matrix.arch }}-${{ hashFiles('toolchain/**') }}
-          restore-keys: |
-            crosstool-ng-${{ matrix.arch }}-
+          name: toolchain-aarch64
+          path: toolchain-aarch64.tar.zst
+          retention-days: 30

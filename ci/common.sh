@@ -70,9 +70,10 @@ setup_cross_env() {
     export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
 
     # For native builds, glibc's --with-headers=/usr/${CHOST}/include doesn't
-    # exist on Ubuntu; headers are at /usr/include. Symlink so glibc finds them.
+    # exist on Ubuntu; kernel headers (with asm/ subdirs) live at
+    # /usr/include/x86_64-linux-gnu. Symlink so glibc finds them.
     sudo mkdir -p "/usr/${CHOST}"
-    sudo ln -sfn /usr/include "/usr/${CHOST}/include" 2>/dev/null || true
+    sudo ln -sfn /usr/include/x86_64-linux-gnu "/usr/${CHOST}/include" 2>/dev/null || true
   else
     export CC="ccache ${triplet}-gcc"
     export CXX="ccache ${triplet}-g++"

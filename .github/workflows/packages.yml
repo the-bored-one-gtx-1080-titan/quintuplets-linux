@@ -30,14 +30,16 @@ jobs:
           python3 ci/discover_packages.py ci/build-order.txt
           cat ci/build-order.txt
 
-      - name: Download toolchain x86_64 (optional)
+      - name: Download toolchain x86_64 (optional, aarch64 builds only)
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.arch != 'x86_64'
         uses: actions/download-artifact@v4
         with:
           name: toolchain-x86_64
           path: /opt/toolchains/x86_64
         continue-on-error: true
 
-      - name: Download toolchain aarch64 (optional)
+      - name: Download toolchain aarch64 (optional, aarch64 builds only)
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.arch != 'x86_64'
         uses: actions/download-artifact@v4
         with:
           name: toolchain-aarch64
@@ -45,6 +47,7 @@ jobs:
         continue-on-error: true
 
       - name: Install toolchains
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.arch != 'x86_64'
         continue-on-error: true
         run: |
           sudo mkdir -p /opt/cross

@@ -58,12 +58,25 @@ setup_cross_env() {
   export CHOST="$triplet"
   export CBUILD="$btriplet"
   export ARCH="$arch"
-  export CC="ccache ${triplet}-gcc"
-  export CXX="ccache ${triplet}-g++"
-  export AR="${triplet}-ar"
-  export RANLIB="${triplet}-ranlib"
-  export STRIP="${triplet}-strip"
-  export PKG_CONFIG_PATH="/usr/${triplet}/lib/pkgconfig:/usr/${triplet}/share/pkgconfig"
+
+  # When building for the runner's native arch, use the system toolchain
+  # directly instead of a (disk-heavy) cross-compiler.
+  if [ "$arch" = "$(uname -m)" ]; then
+    export CC="ccache gcc"
+    export CXX="ccache g++"
+    export AR="ar"
+    export RANLIB="ranlib"
+    export STRIP="strip"
+    export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
+  else
+    export CC="ccache ${triplet}-gcc"
+    export CXX="ccache ${triplet}-g++"
+    export AR="${triplet}-ar"
+    export RANLIB="${triplet}-ranlib"
+    export STRIP="${triplet}-strip"
+    export PKG_CONFIG_PATH="/usr/${triplet}/lib/pkgconfig:/usr/${triplet}/share/pkgconfig"
+  fi
+
   export CFLAGS="-O2 -pipe"
   export CXXFLAGS="-O2 -pipe"
   export LDFLAGS="-Wl,-O1"

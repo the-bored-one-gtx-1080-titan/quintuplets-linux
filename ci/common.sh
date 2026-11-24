@@ -74,8 +74,6 @@ setup_cross_env() {
     sudo mkdir -p "/usr/${CHOST}"
     sudo ln -sfn /usr/include "/usr/${CHOST}/include" 2>/dev/null || true
   else
-    export GLIBC_WITH_HEADERS="/usr/${CHOST}/include"
-  fi
     export CC="ccache ${triplet}-gcc"
     export CXX="ccache ${triplet}-g++"
     export AR="${triplet}-ar"

@@ -86,7 +86,7 @@ setup_cross_env() {
   fi
 
   if [ -n "${MULTIARCH_INCLUDE:-}" ]; then
-    export CFLAGS="-O2 -pipe -I${MULTIARCH_INCLUDE}"
+    export CFLAGS="-O2 -pipe -I${MULTIARCH_INCLUDE} -fno-inline-functions"
     export CXXFLAGS="-O2 -pipe -I${MULTIARCH_INCLUDE}"
   else
     export CFLAGS="-O2 -pipe"

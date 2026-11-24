@@ -69,11 +69,11 @@ setup_cross_env() {
     export STRIP="strip"
     export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
 
-    # For native builds, glibc's --with-headers=/usr/${CHOST}/include doesn't
-    # exist on Ubuntu; kernel headers (with asm/ subdirs) live at
-    # /usr/include/x86_64-linux-gnu. Symlink so glibc finds them.
+    # For native builds, kernel headers (with asm/ subdirs) live at the
+    # multiarch include dir. Add it to CFLAGS so glibc finds asm/ headers.
+    export MULTIARCH_INCLUDE="/usr/include/$(uname -m)-linux-gnu"
     sudo mkdir -p "/usr/${CHOST}"
-    sudo ln -sfn /usr/include/x86_64-linux-gnu "/usr/${CHOST}/include" 2>/dev/null || true
+    sudo ln -sfn "$MULTIARCH_INCLUDE" "/usr/${CHOST}/include" 2>/dev/null || true
   else
     export CC="ccache ${triplet}-gcc"
     export CXX="ccache ${triplet}-g++"
@@ -83,8 +83,13 @@ setup_cross_env() {
     export PKG_CONFIG_PATH="/usr/${triplet}/lib/pkgconfig:/usr/${triplet}/share/pkgconfig"
   fi
 
-  export CFLAGS="-O2 -pipe"
-  export CXXFLAGS="-O2 -pipe"
+  if [ -n "${MULTIARCH_INCLUDE:-}" ]; then
+    export CFLAGS="-O2 -pipe -I${MULTIARCH_INCLUDE}"
+    export CXXFLAGS="-O2 -pipe -I${MULTIARCH_INCLUDE}"
+  else
+    export CFLAGS="-O2 -pipe"
+    export CXXFLAGS="-O2 -pipe"
+  fi
   export LDFLAGS="-Wl,-O1"
 }
 

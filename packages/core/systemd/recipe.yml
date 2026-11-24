@@ -16,7 +16,7 @@ makedepends:
 source:
   url: https://github.com/systemd/systemd/archive/refs/tags/v256.4.tar.gz
   sha256: 7861d544190f938cac1b242624d78c96fe2ebbc7b72f86166e88b50451c6fa58
-build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Ddefault-dnssec=no\
+build: "CFLAGS=\"${CFLAGS:-} -Wno-discarded-qualifiers\" meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Ddefault-dnssec=no\
   \ \\\n  -Dfirstboot=false \\\n  -Dinstall-tests=false \\\n  -Dldconfig=false \\\n\
   \  -Dsysusers=false \\\n  -Drpmmacrosdir=no \\\n  -Dhomed=false \\\n  -Duserdb=false\
   \ \\\n  -Dman=false \\\n  -Dhtml=false \\\n  -Dselinux=false \\\n  -Dapparmor=false\

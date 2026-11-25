@@ -1,138 +1,115 @@
 # Quintuplets Linux
 
-A minimal, dual-architecture (x86_64 + ARM64), source-based Linux distribution themed after *The Quintessential Quintuplets*.
+A source-based Linux distribution for x86_64 and aarch64, built with glibc, systemd, and Wayland, featuring a custom wlroots-based compositor.
 
-## Philosophy
+## Overview
 
-- **~350 MB installed** — compact daily driver
-- **glibc + systemd + Wayland** — modern Linux stack
-- **Custom wlroots compositor** — built from scratch with 5-sister theming
-- **Source-based package manager** — every package built from source
-- **Cross-compiled** — build on x86_64, run on both architectures
-- **CI-first** — GitHub Actions does the heavy lifting
+Quintuplets Linux is a source-based distro where every package is built from source using recipe-driven CI. Target architectures are x86_64 (PC) and aarch64 (Raspberry Pi 4 / BCM2711). The base system uses glibc + systemd + Wayland, with a custom wlroots compositor (`quintuplets-compositor`) and terminal (`foot`).
 
-## Architecture
+## Repository Layout
 
 ```
 quintuplets-linux/
-├── .github/workflows/     # CI pipelines
-├── ci/                    # Local build scripts
-├── toolchain/             # Cross-compilation toolchain configs
-├── kernel/                # Kernel configs (x86_64 + Pi 4)
-├── initramfs/             # Initramfs generator
-├── pkgmgr/                # Custom package manager (WIP)
-├── packages/              # Package recipes
-│   ├── core/              # Base system (glibc, systemd, kernel, etc.)
-│   ├── wayland/           # Wayland stack (wlroots, mesa, etc.)
-│   ├── desktop/           # Compositor, themes, apps
-│   └── apps/              # Additional applications
-├── compositor/            # Custom wlroots compositor + themes
-├── themes/                # GRUB, Plymouth, SDDM, icons, wallpapers
-├── installer/             # Calamares installer config
-├── iso/                   # Live ISO builder (mkosi)
-└── docs/                  # Documentation
+├── .github/workflows/packages.yml   # CI: builds all packages from ci/build-order.txt
+├── ci/
+│   ├── build-order.txt              # Ordered list of packages to build
+│   ├── common.sh                    # Shared build functions (cross env, source fetch)
+│   ├── build-package.sh             # Local single-package build helper
+│   ├── discover_packages.py         # Discovers packages from build order
+│   └── generate_repo_index.py       # Generates package repository index
+├── packages/
+│   ├── core/                        # Core system packages
+│   │   ├── kernel/                  # Linux kernel 6.10.5 (x86_64 + aarch64)
+│   │   ├── glibc/
+│   │   ├── systemd/
+│   │   ├── busybox/
+│   │   ├── libdrm/
+│   │   ├── libxkbcommon/
+│   │   ├── pixman/
+│   │   ├── libinput/
+│   │   └── ...
+│   ├── wayland/                     # Wayland stack
+│   │   ├── wayland-protocols/
+│   │   ├── wayland/
+│   │   ├── seatd/
+│   │   ├── mesa/
+│   │   └── wlroots/
+│   ├── desktop/                     # Desktop environment
+│   │   ├── quintuplets-compositor/  # Custom wlroots compositor
+│   │   └── foot/                    # Wayland terminal emulator
+│   └── */recipe.yml                 # Build recipe for each package
+└── README.md
 ```
 
-## The Five Sisters (Theming)
-
-Each sister represents a color variant:
-
-| Sister | Color Theme | Role |
-|--------|-------------|------|
-| **Ichika** | Warm Gold | Default / Eldest |
-| **Nino** | Passionate Pink | Second |
-| **Miku** | Cool Cyan | Third |
-| **Yotsuba** | Energetic Green | Fourth |
-| **Itsuki** | Gentle Violet | Youngest |
-
-All system themes (GRUB, Plymouth, Compositor, SDDM) support all 5 variants.
-
-## Quick Start
-
-### Prerequisites
-
-- GitHub account (for CI)
-- 500 MB+ free disk space (local)
-- Ideapad (x86_64) + Pi 4 (ARM64) for testing
-
-### 1. Fork and Configure
-
-```bash
-# Fork this repo on GitHub
-# Enable GitHub Actions in your fork
-# Enable GitHub Pages (for package repository)
-```
-
-### 2. Trigger Toolchain Build
-
-Go to Actions → "Build Cross-Compilation Toolchains" → Run workflow.
-
-This builds gcc+glibc cross-compilers for both architectures (~60 min).
-
-### 3. Add Package Recipes
-
-Add recipes to `packages/` following the format:
+Each package directory contains a `recipe.yml` with:
 
 ```yaml
-name: "package-name"
-version: "1.0.0"
-arch: ["x86_64", "aarch64"]
-depends: ["glibc", "systemd"]
-makedepends: ["gcc", "meson"]
+name: package-name
+version: 1.0.0
+arch:
+  - x86_64
+  - aarch64
+depends:
+  - dependency1
+makedepends:
+  - build-dependency1
 source:
-  url: "https://example.com/source.tar.gz"
-  sha256: "abc123..."
+  url: https://example.com/source.tar.xz
+  sha256: deadbeef...
 build: |
-  meson setup build --prefix=/usr
-  ninja -C build
-  DESTDIR=$PKGDIR ninja -C build install
+  #!/usr/bin/env bash
+  ./configure --prefix=/usr
+  make -j$(nproc)
+  make DESTDIR=$PKGDIR install
 ```
 
-### 4. Trigger Package Build
+## CI / Build System
 
-Go to Actions → "Build Packages" → Run workflow.
+GitHub Actions runs `.github/workflows/packages.yml` on push and `workflow_dispatch`. It:
 
-CI will topologically sort dependencies and build in parallel.
+1. Reads `ci/build-order.txt` for the ordered package list
+2. Filters by architecture (x86_64 / aarch64)
+3. Sources `ci/common.sh` for `setup_cross_env()` (sets `ARCH`, `CROSS_COMPILE`, `CC`, etc.)
+4. Evaluates each package's `recipe.yml` build script
+5. Uploads built packages as `.pkg.tar.zst` artifacts
 
-### 5. Build ISO
-
-Go to Actions → "Build Live ISO" → Run workflow.
-
-Produces bootable ISOs for both architectures.
-
-### 6. Test
-
-Go to Actions → "QEMU Boot Test" → Run workflow.
-
-Verifies ISOs boot to login prompt in QEMU.
-
-## Local Development
+### Build locally
 
 ```bash
-# Build single package (requires toolchain)
-./ci/build-package.sh packages/core/glibc
+# Build a single package
+./ci/build-package.sh packages/core/kernel
 
-# Build ISO locally (requires mkosi, packages)
-./ci/build-iso.sh x86_64
+# Or build all packages in order
+source ci/common.sh
+while IFS='|' read -r pkg path arch; do
+  setup_cross_env "$arch"
+  # ... run recipe build ...
+done < ci/build-order.txt
 ```
 
-## Package Manager (Planned)
+## Supported Architectures
 
-Custom source-based package manager in `pkgmgr/` with:
+| Arch | Target | Notes |
+|------|--------|-------|
+| x86_64 | Generic PC | Native build on Ubuntu runner |
+| aarch64 | Raspberry Pi 4 (BCM2711) | Cross-compiled |
 
-- Recipe format (YAML)
-- Dependency resolution (topological sort)
-- Cross-compilation support
-- Binary package cache
-- Repository index generation
+## Packages
 
-## Hardware Support
+Built in dependency order from `ci/build-order.txt`:
 
-| Device | Architecture | Status |
-|--------|-------------|--------|
-| Lenovo Ideapad 3 15ADA05 | x86_64 | Primary dev target |
-| Raspberry Pi 4 (4 GB) | ARM64 | Primary test target |
+- **Core**: glibc, linux-headers, linux (kernel 6.10.5), systemd, busybox, libdrm, libxkbcommon, pixman, libinput, netsurf
+- **Wayland**: wayland-protocols, wayland, seatd, mesa, wlroots
+- **Desktop**: foot (terminal), quintuplets-compositor
 
 ## License
 
-MIT — build your own waifu distro.
+MIT License — see [LICENSE](LICENSE) for details.
+
+## Contributing
+
+1. Fork the repo
+2. Create a feature branch
+3. Add or update a package `recipe.yml`
+4. Test locally with `ci/build-package.sh`
+5. Open a pull request

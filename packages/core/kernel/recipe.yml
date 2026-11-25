@@ -17,9 +17,9 @@ source:
   sha256: 30909eb2e0434dce97a93cd97ed0dfab7688a124bc3ebc3ecf6c776de09ccc0b
 build: "# x86_64 config\nif [ \"$ARCH\" = \"x86_64\" ]; then\n  make x86_64_defconfig\n\
   else\n  # Pi 4 (BCM2711) config\n  make bcm2711_defconfig\nfi\n\n# Minimal config\
-  \ for compact size\ncat config.frag >> .config\n\nCFLAGS=\"${CFLAGS:-} -Wno=unterminated-string-initialization\" make -j$(nproc) ARCH=${ARCH} CROSS_COMPILE=${CROSS_COMPILE}\n\
-  CFLAGS=\"${CFLAGS:-} -Wno=unterminated-string-initialization\" make ARCH=${ARCH} CROSS_COMPILE=${CROSS_COMPILE} INSTALL_MOD_PATH=$PKGDIR modules_install\n\
-  CFLAGS=\"${CFLAGS:-} -Wno=unterminated-string-initialization\" make ARCH=${ARCH} CROSS_COMPILE=${CROSS_COMPILE} INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST}\
+  \ for compact size\ncat config.frag >> .config\n\nsed -i \"/^KBUILD_CFLAGS   := /a KBUILD_CFLAGS   += -Wno=unterminated-string-initialization\" Makefile\n\nKBUILD_CFLAGS=\"-Wno=unterminated-string-initialization\" make -j$(nproc) ARCH=${ARCH} CROSS_COMPILE=${CROSS_COMPILE}\n\
+KBUILD_CFLAGS=\"-Wno=unterminated-string-initialization\" make ARCH=${ARCH} CROSS_COMPILE=${CROSS_COMPILE} INSTALL_MOD_PATH=$PKGDIR modules_install\n\
+KBUILD_CFLAGS=\"-Wno=unterminated-string-initialization\" make ARCH=${ARCH} CROSS_COMPILE=${CROSS_COMPILE} INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST}\
   \ headers_install\n\n# Install kernel image\nif [ \"$ARCH\" = \"x86_64\" ]; then\n\
   \  cp arch/x86/boot/bzImage $PKGDIR/boot/vmlinuz-linux\nelse\n  cp arch/arm64/boot/Image\
   \ $PKGDIR/boot/Image\n  # Pi 4 DTBs\n  cp arch/arm64/boot/dts/broadcom/bcm2711*.dtb\

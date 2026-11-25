@@ -67,6 +67,7 @@ setup_cross_env() {
     export AR="ar"
     export RANLIB="ranlib"
     export STRIP="strip"
+    export CROSS_COMPILE=""
     export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
 
     # Multiarch include path where Ubuntu keeps kernel headers (asm/, etc.)
@@ -86,6 +87,7 @@ setup_cross_env() {
     export AR="${triplet}-ar"
     export RANLIB="${triplet}-ranlib"
     export STRIP="${triplet}-strip"
+    export CROSS_COMPILE="${triplet}-"
     export PKG_CONFIG_PATH="/usr/${triplet}/lib/pkgconfig:/usr/${triplet}/share/pkgconfig"
   fi
 

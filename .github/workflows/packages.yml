@@ -75,6 +75,7 @@ jobs:
             libssl-dev zlib1g-dev libelf-dev linux-libc-dev linux-headers-generic libc6-dev \
             bison flex bc gperf docbook-xsl libxslt1-dev \
             ccache bzip2 xz-utils curl tar \
+            gcc-14 g++-14 \
             scdoc valgrind check doxygen \
             spirv-tools libvulkan-dev \
             libcap-dev libseccomp-dev libkmod-dev \

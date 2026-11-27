@@ -104,8 +104,13 @@ jobs:
           else
             arch="x86_64"
           fi
-          grep -E "\|${arch}$" ci/build-order.txt > ci/build-order-${arch}.txt
-          mv ci/build-order-${arch}.txt ci/build-order.txt
+          if [ "$arch" = "both" ]; then
+            cp ci/build-order.txt ci/build-order.txt.bak
+            mv ci/build-order.txt.bak ci/build-order.txt
+          else
+            grep -E "\|${arch}$" ci/build-order.txt > ci/build-order-${arch}.txt
+            mv ci/build-order-${arch}.txt ci/build-order.txt
+          fi
           cat ci/build-order.txt
 
       - name: Build all packages from order file

@@ -19,7 +19,7 @@ success() { echo -e "${GREEN}[OK]${NC} $*"; }
 arch_triplet() {
   case "$1" in
     x86_64) echo "x86_64-unknown-linux-gnu" ;;
-    aarch64) echo "aarch64-unknown-linux-gnu" ;;
+    aarch64) echo "aarch64-linux-gnu" ;;
     *) error "Unknown arch: $1"; exit 1 ;;
   esac
 }
@@ -28,7 +28,7 @@ arch_triplet() {
 build_triplet() {
   case "$(uname -m)" in
     x86_64) echo "x86_64-unknown-linux-gnu" ;;
-    aarch64) echo "aarch64-unknown-linux-gnu" ;;
+    aarch64) echo "aarch64-linux-gnu" ;;
     *) error "Unknown build arch: $(uname -m)"; exit 1 ;;
   esac
 }

@@ -82,8 +82,10 @@ setup_cross_env() {
     # Ensure asm/ headers are reachable via the include path
     sudo ln -sfn x86_64-linux-gnu/asm /usr/include/asm 2>/dev/null || true
   else
-    export CC="ccache ${triplet}-gcc"
-    export CXX="ccache ${triplet}-g++"
+    # Use the bare cross-compiler (no ccache wrapper) so meson can properly
+    # detect cross-compilation via the compiler's target triplet.
+    export CC="${triplet}-gcc"
+    export CXX="${triplet}-g++"
     export AR="${triplet}-ar"
     export RANLIB="${triplet}-ranlib"
     export STRIP="${triplet}-strip"

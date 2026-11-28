@@ -111,6 +111,7 @@ system = 'linux'
 cpu_family = '${arch}'
 cpu = '${arch}'
 endian = 'little'
+sysroot = '/usr/${triplet}'
 EOF
     export MESON_CROSS_FILE
     # meson_setup_cross_args expands to --cross-file <file> for cross builds,

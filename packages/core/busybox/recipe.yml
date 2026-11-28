@@ -10,7 +10,7 @@ makedepends:
 source:
   url: https://busybox.net/downloads/busybox-1.36.1.tar.bz2
   sha256: b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314
-build: "make defconfig\nsed -i 's/# CONFIG_STATIC is not set/CONFIG_STATIC=y/' .config\n\
+build: "make defconfig\nsed -i 's/# CONFIG_STATIC is not set/CONFIG_STATIC=y/' .config\nsed -i 's/CONFIG_TC=y/# CONFIG_TC is not set/' .config\n\
   CFLAGS=\"${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration\" make -j$(nproc) CC=\"${CC} -static\"\nCFLAGS=\"${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration\" make CONFIG_PREFIX=$PKGDIR install\n# Keep\
   \ only essential binaries, remove others to save space\ncd $PKGDIR/bin\nfor f in\
   \ *; do\n  case $f in\n    sh|ls|cp|mv|rm|mkdir|rmdir|cat|echo|test|true|false|sleep|date|pwd|which|basename|dirname)\

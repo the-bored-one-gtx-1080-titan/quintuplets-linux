@@ -16,6 +16,6 @@ makedepends:
 source:
   url: https://gitlab.freedesktop.org/libinput/libinput/-/archive/1.24.0/libinput-1.24.0.tar.gz
   sha256: 7413c3733b8c39dc38b8687950e0e0d9d38a73394539f9efa2a7c84a412cb505
-build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Ddocumentation=false\
+build: "meson setup build ${MESON_CROSS_ARGS} \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Ddocumentation=false\
   \ \\\n  -Dtests=false \\\n  -Dudev-dir=/usr/lib/udev\nninja -C build -j$(nproc)\n\
   DESTDIR=$PKGDIR ninja -C build install\nrm -rf $PKGDIR/usr/share/doc"

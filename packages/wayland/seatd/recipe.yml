@@ -7,7 +7,7 @@ source:
   url: "https://git.sr.ht/~kennylevinsen/seatd/archive/0.9.0.tar.gz"
   sha256: "4276d1380c67e30a63c289b35f7bf955e126e6daf3596cd5aa6080670aa1214c"
 build: |
-  meson setup build \
+  meson setup build ${MESON_CROSS_ARGS} \
     --prefix=/usr \
     --buildtype=release \
     -Dman-pages=disabled \

@@ -20,7 +20,7 @@ makedepends:
 source:
   url: https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/0.17.4/downloads/wlroots-0.17.4.tar.gz
   sha256: d3190d19d03446955e68a92c77d4c74af78384b0db39a85a0b1582adc80f36d1
-build: "CFLAGS=\"${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration\" CXXFLAGS=\"${CXXFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type\" meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Dexamples=false\
+build: "CFLAGS=\"${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration\" CXXFLAGS=\"${CXXFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type\" meson setup build ${MESON_CROSS_ARGS} \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Dexamples=false\
   \ \\\n  -Dbackends=drm,libinput,x11 \\\n  -Drenderers=gles2,vulkan \\\n  -Dxwayland=enabled\
   \ \\\n  -Ddefault_library=shared\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja\
   \ -C build install\nrm -rf $PKGDIR/usr/include\nrm -rf $PKGDIR/usr/lib/pkgconfig"

@@ -13,7 +13,7 @@ makedepends:
 source:
   url: https://dri.freedesktop.org/libdrm/libdrm-2.4.122.tar.xz
   sha256: d9f5079b777dffca9300ccc56b10a93588cdfbc9dde2fae111940dfb6292f251
-build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Dfreedreno=enabled\
+build: "meson setup build ${MESON_CROSS_ARGS} \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Dfreedreno=enabled\
   \ \\\n  -Dvc4=enabled \\\n  -Detnaviv=enabled \\\n  -Dtegra=enabled \\\n  -Dexynos=enabled\
   \ \\\n  -Domap=enabled \\\n  -Dintel=enabled \\\n  -Dradeon=enabled \\\n  -Damdgpu=enabled\
   \ \\\n  -Dnouveau=enabled \\\n  -Dvmwgfx=enabled \\\n  -Dcairo-tests=disabled \\\

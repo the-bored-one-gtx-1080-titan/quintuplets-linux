@@ -69,6 +69,7 @@ setup_cross_env() {
     export STRIP="strip"
     export CROSS_COMPILE=""
     export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
+    export MESON_CROSS_ARGS=""
 
     # Multiarch include path where Ubuntu keeps kernel headers (asm/, etc.)
     MULTIARCH_INCLUDE="/usr/include/$(uname -m)-linux-gnu"
@@ -91,6 +92,31 @@ setup_cross_env() {
     export STRIP="${triplet}-strip"
     export CROSS_COMPILE="${triplet}-"
     export PKG_CONFIG_PATH="/usr/${triplet}/lib/pkgconfig:/usr/${triplet}/share/pkgconfig"
+
+    # Generate a meson cross-info file so meson correctly detects
+    # cross-compilation. Meson's auto-detection fails here because it
+    # cannot run the compiled test binary on the build host.
+    MESON_CROSS_FILE="$(mktemp)"
+    cat > "$MESON_CROSS_FILE" <<EOF
+[binaries]
+c = '${triplet}-gcc'
+cpp = '${triplet}-g++'
+ar = '${triplet}-ar'
+ranlib = '${triplet}-ranlib'
+strip = '${triplet}-strip'
+pkgconfig = '/usr/bin/pkg-config'
+
+[host_machine]
+system = 'linux'
+cpu_family = '${arch}'
+cpu = '${arch}'
+endian = 'little'
+EOF
+    export MESON_CROSS_FILE
+    # meson_setup_cross_args expands to --cross-file <file> for cross builds,
+    # empty string for native builds.
+    MESON_CROSS_ARGS="--cross-file ${MESON_CROSS_FILE}"
+    export MESON_CROSS_ARGS
   fi
 
   if [ -n "${MULTIARCH_INCLUDE:-}" ]; then

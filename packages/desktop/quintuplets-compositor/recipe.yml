@@ -8,7 +8,7 @@ source:
   sha256: "local-source"
 build: |
   # Source tree was already copied into SRCDIR from the local source URL
-  meson setup build \
+  meson setup build ${MESON_CROSS_ARGS} \
     --prefix=/usr \
     --buildtype=release \
     -Dthemes=enabled

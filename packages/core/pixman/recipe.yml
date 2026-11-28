@@ -12,7 +12,7 @@ makedepends:
 source:
   url: https://cairographics.org/releases/pixman-0.43.4.tar.gz
   sha256: a0624db90180c7ddb79fc7a9151093dc37c646d8c38d3f232f767cf64b85a226
-build: 'CFLAGS="${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration" CXXFLAGS="${CXXFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type" meson setup build --prefix=/usr --buildtype=release -Dgtk=disabled
+build: 'CFLAGS="${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration" CXXFLAGS="${CXXFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type" meson setup build ${MESON_CROSS_ARGS} --prefix=/usr --buildtype=release -Dgtk=disabled
 
   ninja -C build -j$(nproc)
 

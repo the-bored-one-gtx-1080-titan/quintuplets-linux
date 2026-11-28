@@ -17,6 +17,6 @@ makedepends:
 source:
   url: https://codeberg.org/dnkl/foot/archive/1.18.1.tar.gz
   sha256: f1438298117b1346405f175e8a052ba9828a610e061971cc8dde9153939344c5
-build: "meson setup build \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Ddocs=disabled\
+build: "meson setup build ${MESON_CROSS_ARGS} \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Ddocs=disabled\
   \ \\\n  -Dterminfo=disabled\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja -C\
   \ build install"

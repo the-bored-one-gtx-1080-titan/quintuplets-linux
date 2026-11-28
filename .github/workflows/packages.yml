@@ -84,7 +84,8 @@ jobs:
             libpciaccess-dev \
             libwayland-bin libwayland-dev \
             libcurl4-openssl-dev \
-            libutf8proc-dev
+            libutf8proc-dev \
+            libpng-dev
 
       - name: Install yq (mikefarah)
         run: |

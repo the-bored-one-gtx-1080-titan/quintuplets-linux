@@ -82,7 +82,8 @@ jobs:
             libcap-dev libseccomp-dev libkmod-dev \
             libmtdev-dev libevdev-dev libwacom-dev \
             libpciaccess-dev \
-            libwayland-bin libwayland-dev
+            libwayland-bin libwayland-dev \
+            libcurl4-openssl-dev
 
       - name: Install yq (mikefarah)
         run: |

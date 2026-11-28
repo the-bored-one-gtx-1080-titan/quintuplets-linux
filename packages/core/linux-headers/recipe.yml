@@ -8,8 +8,8 @@ makedepends: []
 source:
   url: https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.10.5.tar.xz
   sha256: 30909eb2e0434dce97a93cd97ed0dfab7688a124bc3ebc3ecf6c776de09ccc0b
-build: 'make mrproper
+build: '[ "$ARCH" = "aarch64" ] && export ARCH=arm64
 
-  KARCH=${ARCH}; [ "$KARCH" = "aarch64" ] && KARCH=arm64
+  make mrproper
 
-  make ARCH=${KARCH} INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST} headers_install'
+  make ARCH=${ARCH} INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST} headers_install'

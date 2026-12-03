@@ -19,7 +19,7 @@ build: "# x86_64 config\nif [ \"$ARCH\" = \"x86_64\" ]; then\n  make x86_64_defc
   \  else\n  # Pi 4 (BCM2711) config\n  make bcm2711_defconfig\nfi\n\n# Minimal config\
   \ for compact size\ncat config.frag >> .config\n\nsed -i \"/^KBUILD_CFLAGS   :=\
   \ /a KBUILD_CFLAGS   += -std=gnu11 -w -Wno-error -Wno-unterminated-string-initialization\
-  \ -Wno-incompatible-pointer-types\" Makefile\nsed -i \"/^KBUILD_AFLAGS   := /a KBUILD_AFLAGS\
+  \ -Wno-incompatible-pointer-types -fno-stack-protector\" Makefile\nsed -i \"/^KBUILD_AFLAGS   := /a KBUILD_AFLAGS\
   \   += -w -Wno-error -x assembler-with-cpp\" Makefile\n\n# GCC 15/gcc-14 have strict\
   \ asm constraint checking that breaks kernel 6.10.5 on x86.\n# arch/x86/include/asm/bug.h\
   \ uses \"i\" (__FILE__) where __FILE__ is a string literal,\n# not an immediate\
@@ -42,13 +42,13 @@ build: "# x86_64 config\nif [ \"$ARCH\" = \"x86_64\" ]; then\n  make x86_64_defc
   \ arch/x86/include/asm/cpufeature.h\n\n# Use gcc-14 for x86_64 to avoid GCC 15 asm\
   \ constraint errors\nif [ \"$ARCH\" = \"x86_64\" ] && command -v gcc-14 >/dev/null\
   \ 2>&1; then\n  export CC=\"ccache gcc-14\"\nfi\n\nmake CC=\"ccache gcc-14\" KBUILD_CFLAGS=\"-std=gnu11\
-  \ -w -Wno-error -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types\"\
+  \ -w -Wno-error -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types -fno-stack-protector\"\
   \ KBUILD_AFLAGS=\"-w -Wno-error -x assembler-with-cpp -D__ASSEMBLY__\" -j$(nproc)\
   \ ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE\nmake CC=\"ccache gcc-14\" KBUILD_CFLAGS=\"-std=gnu11 -w -Wno-error\
-  \ -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types\" KBUILD_AFLAGS=\"\
+  \ -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types -fno-stack-protector\" KBUILD_AFLAGS=\"\
   -w -Wno-error -x assembler-with-cpp -D__ASSEMBLY__\" ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE\
   \ INSTALL_MOD_PATH=$PKGDIR modules_install\nmake CC=\"ccache gcc-14\" KBUILD_CFLAGS=\"-std=gnu11 -w -Wno-error\
-  \ -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types\" KBUILD_AFLAGS=\"\
+  \ -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types -fno-stack-protector\" KBUILD_AFLAGS=\"\
   -w -Wno-error -x assembler-with-cpp -D__ASSEMBLY__\" ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE\
   \ INSTALL_HDR_PATH=$PKGDIR/usr/${CHOST} headers_install\n\n# Install kernel image\n\
   if [ \"$ARCH\" = \"x86_64\" ]; then\n  cp arch/x86/boot/bzImage $PKGDIR/boot/vmlinuz-linux\n\

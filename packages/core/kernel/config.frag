@@ -16,3 +16,8 @@ CONFIG_DEBUG_INFO_BTF=n
 # causing build failures in arch/x86/entry/vdso/vdso32/.
 CONFIG_IA32_EMULATION=n
 CONFIG_VDSO32=n
+# Disable stack protector on x86_64 — the VDSO links with -nostdlib so
+# __stack_chk_fail (emitted by -fstack-protector-strong) has no provider,
+# causing the vdso64.so link to fail. Also passed via KBUILD_CFLAGS in recipe.yml.
+CONFIG_CC_STACKPROTECTOR_NONE=y
+CONFIG_CC_STACKPROTECTOR_STRONG=n

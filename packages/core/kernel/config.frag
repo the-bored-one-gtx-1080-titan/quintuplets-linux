@@ -11,3 +11,8 @@ CONFIG_STRIP_ASM_SYMS=y
 CONFIG_DEBUG_INFO=n
 CONFIG_DEBUG_INFO_DWARF4=n
 CONFIG_DEBUG_INFO_BTF=n
+# Disable 32-bit emulation on x86_64 — VDSO32 code references pt_regs
+# members (ds, es, fs, gs) that don't exist in x86_64's struct pt_regs,
+# causing build failures in arch/x86/entry/vdso/vdso32/.
+CONFIG_IA32_EMULATION=n
+CONFIG_VDSO32=n

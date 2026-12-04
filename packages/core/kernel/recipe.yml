@@ -17,7 +17,7 @@ source:
   sha256: 30909eb2e0434dce97a93cd97ed0dfab7688a124bc3ebc3ecf6c776de09ccc0b
 build: "# x86_64 config\nif [ \"$ARCH\" = \"x86_64\" ]; then\n  make x86_64_defconfig\n\
   \  else\n  # Pi 4 (BCM2711) config\n  make bcm2711_defconfig\nfi\n\n# Minimal config\
-  \ for compact size\ncat config.frag >> .config\n\n# Validate merged config\nmake olddefconfig ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE >/dev/null 2>&1 || true\n\nsed -i \"/^KBUILD_CFLAGS   :=\
+  \ for compact size\ncat config.frag >> .config\n\nsed -i \"/^KBUILD_CFLAGS   :=\
   \ /a KBUILD_CFLAGS   += -std=gnu11 -w -Wno-error -Wno-unterminated-string-initialization\
   \ -Wno-incompatible-pointer-types -fno-stack-protector\" Makefile\nsed -i \"/^KBUILD_AFLAGS   := /a KBUILD_AFLAGS\
   \   += -w -Wno-error -x assembler-with-cpp\" Makefile\n\n# GCC 15/gcc-14 have strict\

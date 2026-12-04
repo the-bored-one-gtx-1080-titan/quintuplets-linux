@@ -41,7 +41,7 @@ build: "# x86_64 config\nif [ \"$ARCH\" = \"x86_64\" ]; then\n  make x86_64_defc
   sed -i 's/\\[cap_byte] \"i\" (.*/[cap_byte] \"i\" (\\&((const char \\*)boot_cpu_data.x86_capability)[0])/'\
   \ arch/x86/include/asm/cpufeature.h\nsed -i 's/\"i\" (oldfunc)/\"i\" (0)/g' arch/x86/include/asm/alternative.h\nsed -i 's/\"i\" (newfunc)/\"i\" (0)/g' arch/x86/include/asm/alternative.h\n\n# Use gcc-14 for x86_64 to avoid GCC 15 asm\
   \ constraint errors\nif [ \"$ARCH\" = \"x86_64\" ] && command -v gcc-14 >/dev/null\
-  \ 2>&1; then\n  export CC=\"gcc-14\"\nfi\n\n# Generate architecture-specific headers before parallel build (serial to build boot.h first)\nmake CC=\"gcc-14\" KBUILD_CFLAGS=\"-std=gnu11 -w -Wno-error -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types -fno-stack-protector\" KBUILD_AFLAGS=\"-w -Wno-error -x assembler-with-cpp -D__ASSEMBLY__\" ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE\n\nmake CC=\"gcc-14\" KBUILD_CFLAGS=\"-std=gnu11\
+  \ 2>&1; then\n  export CC=\"gcc-14\"\nfi\n\n# Generate boot.h via bootsect.bin before parallel build (wakemain.c includes boot.h)\nmake CC=\"gcc-14\" KBUILD_CFLAGS=\"-std=gnu11 -w -Wno-error -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types -fno-stack-protector\" KBUILD_AFLAGS=\"-w -Wno-error -x assembler-with-cpp -D__ASSEMBLY__\" -C arch/x86/boot bootsect.bin ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE\n\nmake CC=\"gcc-14\" KBUILD_CFLAGS=\"-std=gnu11\
   \ -w -Wno-error -Wno-unterminated-string-initialization -Wno-incompatible-pointer-types -fno-stack-protector\"\
   \ KBUILD_AFLAGS=\"-w -Wno-error -x assembler-with-cpp -D__ASSEMBLY__\" -j$(nproc)\
   \ ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE\nmake CC=\"gcc-14\" KBUILD_CFLAGS=\"-std=gnu11 -w -Wno-error\

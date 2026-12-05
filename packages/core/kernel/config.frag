@@ -21,3 +21,14 @@ CONFIG_VDSO32=n
 # causing the vdso64.so link to fail. Also passed via KBUILD_CFLAGS in recipe.yml.
 CONFIG_CC_STACKPROTECTOR_NONE=y
 CONFIG_CC_STACKPROTECTOR_STRONG=n
+
+# Disable i915 DRM driver — intel_wakeref.h header is not generated in minimal
+# build, causing fatal error in drivers/gpu/drm/i915/i915_driver.c with GCC 14.
+CONFIG_DRM_I915=n
+CONFIG_DRM=n
+
+# Disable wireless subsystem — GCC 14's -Wbad-bitfield-mask triggers __bad_mask
+# attribute error in net/wireless/util.c (ieee80211_get_vht_max_nss).
+CONFIG_WIRELESS=n
+CONFIG_CFG80211=n
+CONFIG_MAC80211=n

@@ -32,3 +32,7 @@ CONFIG_DRM=n
 CONFIG_WIRELESS=n
 CONFIG_CFG80211=n
 CONFIG_MAC80211=n
+
+# Disable EFI stub — lib-cmdline.stub.o fails EFI stub link with
+# "absolute symbol references not allowed in the EFI stub" under GCC 14.
+CONFIG_EFI_STUB=n

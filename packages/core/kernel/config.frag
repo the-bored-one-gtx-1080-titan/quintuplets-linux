@@ -11,10 +11,11 @@ CONFIG_STRIP_ASM_SYMS=y
 CONFIG_DEBUG_INFO=n
 CONFIG_DEBUG_INFO_DWARF4=n
 CONFIG_DEBUG_INFO_BTF=n
-# Disable 32-bit emulation on x86_64 — VDSO32 code references pt_regs
-# members (ds, es, fs, gs) that don't exist in x86_64's struct pt_regs,
-# causing build failures in arch/x86/entry/vdso/vdso32/.
-CONFIG_IA32_EMULATION=n
+# Disable 32-bit VDSO — VDSO32 code references pt_regs members (ds, es,
+# fs, gs) that don't exist in x86_64's struct pt_regs, causing build
+# failures in arch/x86/entry/vdso/vdso32/. IA32 emulation stays on since
+# core kernel code (signal.c, etc.) references ia32_setup_* functions.
+CONFIG_IA32_EMULATION=y
 CONFIG_VDSO32=n
 # Disable stack protector on x86_64 — the VDSO links with -nostdlib so
 # __stack_chk_fail (emitted by -fstack-protector-strong) has no provider,
@@ -33,6 +34,9 @@ CONFIG_WIRELESS=n
 CONFIG_CFG80211=n
 CONFIG_MAC80211=n
 
-# Disable EFI stub — lib-cmdline.stub.o fails EFI stub link with
-# "absolute symbol references not allowed in the EFI stub" under GCC 14.
+# Disable EFI — efi_64.c references __efi64_thunk which is only defined
+# when CONFIG_EFI_STUB=y, but EFI stub caused "absolute symbol references
+# not allowed in the EFI stub" link errors. Disable both to avoid the
+# undefined references entirely.
+CONFIG_EFI=n
 CONFIG_EFI_STUB=n

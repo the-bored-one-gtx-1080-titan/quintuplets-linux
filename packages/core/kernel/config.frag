@@ -15,8 +15,11 @@ CONFIG_DEBUG_INFO_BTF=n
 # fs, gs) that don't exist in x86_64's struct pt_regs, causing build
 # failures in arch/x86/entry/vdso/vdso32/. IA32 emulation stays on since
 # core kernel code (signal.c, etc.) references ia32_setup_* functions.
+# VDSO fully disabled because CONFIG_IA32_EMULATION=y forces VDSO32 on
+# via Kconfig dependencies even with CONFIG_VDSO32=n.
 CONFIG_IA32_EMULATION=y
 CONFIG_VDSO32=n
+CONFIG_VDSO=n
 # Disable stack protector on x86_64 — the VDSO links with -nostdlib so
 # __stack_chk_fail (emitted by -fstack-protector-strong) has no provider,
 # causing the vdso64.so link to fail. Also passed via KBUILD_CFLAGS in recipe.yml.

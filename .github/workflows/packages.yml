@@ -163,7 +163,18 @@ jobs:
                 exit 1
               fi
             else
-              curl -L -o "$SOURCE_FILE" "$SOURCE_URL"
+              # Retry download on transient network failures (e.g. dri.freedesktop.org timeouts)
+              for attempt in 1 2 3; do
+                if curl -L --connect-timeout 30 --max-time 180 --retry 2 --retry-delay 10 -o "$SOURCE_FILE" "$SOURCE_URL"; then
+                  break
+                fi
+                if [ "$attempt" -eq 3 ]; then
+                  echo "[ERROR] Failed to download $SOURCE_URL after 3 attempts" >&2
+                  exit 1
+                fi
+                echo "[WARN] Download attempt $attempt failed for $pkg, retrying in 10s..."
+                sleep 10
+              done
               if [ "$SOURCE_SHA256" != "local-source" ] && [ -n "$SOURCE_SHA256" ]; then
                 echo "$SOURCE_SHA256  $SOURCE_FILE" | sha256sum -c -
               else

@@ -187,6 +187,11 @@ jobs:
               cp "$path/config.frag" "$SRCDIR/config.frag"
             fi
 
+            # Copy any recipe-local patch scripts into the source tree
+            if [ -f "$path/patch_vmlinux.sh" ]; then
+              cp "$path/patch_vmlinux.sh" "$SRCDIR/patch_vmlinux.sh"
+            fi
+
             # Extract (auto-detect compression by extension); skip for directory copies
             if [[ "$SOURCE_URL" != file://* ]] || [ ! -d "${SOURCE_URL#file://}" ]; then
               case "$SOURCE_URL" in

@@ -39,7 +39,40 @@ CONFIG_MAC80211=n
 
 # Enable EFI — x86_64 setup code references efi, efi_init, efi_mem_type,
 # efi_memblock_x86_reserve_range unconditionally, so CONFIG_EFI=n causes
-# undefined references at link time. Keep EFI_STUB=n to avoid the
-# __efi64_thunk / "absolute symbol references not allowed" link errors.
+# undefined references at link time. EFI_STUB must be y because
+# CONFIG_EFI_MIXED=y in x86_64_defconfig depends on it, and EFI_MIXED builds
+# efi_thunk_64.o which defines __efi64_thunk, __efi64_thunk_ret_tramp,
+# efi_mixed_mode_stack_pa.
 CONFIG_EFI=y
-CONFIG_EFI_STUB=n
+CONFIG_EFI_STUB=y
+
+# Enable subsystems whose symbols are referenced by always-compiled core
+# kernel code but left at default (n), causing undefined references at the
+# vmlinux link.
+CONFIG_MICROCODE=y
+CONFIG_BLK_CRYPTO=y
+CONFIG_DM_ZONED=y
+CONFIG_DAX=y
+CONFIG_MEMCG=y
+CONFIG_BPF=y
+CONFIG_CRC32C=y
+CONFIG_TRANSPARENT_HUGEPAGE=y
+CONFIG_ZONE_DEVICE=y
+CONFIG_DMA_COHERENT_POOL=y
+CONFIG_BOUNCE=y
+CONFIG_MEMORY_FAILURE=y
+
+# Explicitly disable CFI — requires Clang (CONFIG_CFI_CLANG), we build with
+# GCC. alternative.c unconditionally references __cfi_sites/__cfi_sites_end
+# which are only defined as linker symbols under CONFIG_FINEIBT.
+CONFIG_FINEIBT=n
+
+# Explicitly disable X32 ABI — signal.c unconditionally calls x32_setup_rt_frame
+# which is only compiled under CONFIG_X86_X32_ABI.
+CONFIG_X86_X32_ABI=n
+
+# Disable Hyper-V guest support — mshyperv.c references isolation_type_snp/
+# isolation_type_tdx static keys that are only defined when CONFIG_STATIC_KEYS
+# is properly set up, and we don't need Hyper-V for a minimal kernel.
+CONFIG_HYPERVISOR_GUEST=n
+CONFIG_HYPERV=n

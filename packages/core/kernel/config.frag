@@ -39,12 +39,12 @@ CONFIG_MAC80211=n
 
 # Enable EFI — x86_64 setup code references efi, efi_init, efi_mem_type,
 # efi_memblock_x86_reserve_range unconditionally, so CONFIG_EFI=n causes
-# undefined references at link time. EFI_STUB must be y because
-# CONFIG_EFI_MIXED=y in x86_64_defconfig depends on it, and EFI_MIXED builds
-# efi_thunk_64.o which defines __efi64_thunk, __efi64_thunk_ret_tramp,
-# efi_mixed_mode_stack_pa.
+# undefined references at link time. EFI_STUB=n and EFI_MIXED=n avoid the
+# EFI stub compilation which fails with "absolute symbol references not
+# allowed" errors under our GCC/KBUILD_CFLAGS override.
 CONFIG_EFI=y
-CONFIG_EFI_STUB=y
+CONFIG_EFI_STUB=n
+CONFIG_EFI_MIXED=n
 
 # Enable subsystems whose symbols are referenced by always-compiled core
 # kernel code but left at default (n), causing undefined references at the

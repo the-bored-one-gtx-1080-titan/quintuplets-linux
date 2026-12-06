@@ -37,9 +37,9 @@ CONFIG_WIRELESS=n
 CONFIG_CFG80211=n
 CONFIG_MAC80211=n
 
-# Disable EFI — efi_64.c references __efi64_thunk which is only defined
-# when CONFIG_EFI_STUB=y, but EFI stub caused "absolute symbol references
-# not allowed in the EFI stub" link errors. Disable both to avoid the
-# undefined references entirely.
-CONFIG_EFI=n
+# Enable EFI — x86_64 setup code references efi, efi_init, efi_mem_type,
+# efi_memblock_x86_reserve_range unconditionally, so CONFIG_EFI=n causes
+# undefined references at link time. Keep EFI_STUB=n to avoid the
+# __efi64_thunk / "absolute symbol references not allowed" link errors.
+CONFIG_EFI=y
 CONFIG_EFI_STUB=n

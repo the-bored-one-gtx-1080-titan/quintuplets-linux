@@ -76,3 +76,9 @@ CONFIG_X86_X32_ABI=n
 # is properly set up, and we don't need Hyper-V for a minimal kernel.
 CONFIG_HYPERVISOR_GUEST=n
 CONFIG_HYPERV=n
+
+# Disable EFI variable filesystem — CONFIG_EFIVAR_FS=m pulls in EFI variable
+# runtime symbols (efivar_get_variable, efivar_lock, etc.) that are built into
+# vmlinux but not available at module link time, causing ld -r to fail with
+# undefined references. A minimal kernel doesn't need efivarfs.
+CONFIG_EFIVAR_FS=n

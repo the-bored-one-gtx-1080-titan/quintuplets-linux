@@ -82,3 +82,11 @@ CONFIG_HYPERV=n
 # vmlinux but not available at module link time, causing ld -r to fail with
 # undefined references. A minimal kernel doesn't need efivarfs.
 CONFIG_EFIVAR_FS=n
+
+# Disable Intel package thermal driver — x86_pkg_temp_thermal is enabled as a
+# module by x86_64_defconfig but references thermal subsystem symbols
+# (thermal_clear_package_intr_status, thermal_zone_device_update,
+# debugfs_create_dir, intel_tcc_get_tjmax, platform_thermal_package_notify,
+# etc.) that are not available in the minimal config, causing module link
+# failures with undefined references. A minimal kernel doesn't need it.
+CONFIG_X86_PKG_TEMP_THERMAL=n

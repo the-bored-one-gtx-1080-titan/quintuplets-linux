@@ -38,8 +38,15 @@ build: |
   # Verify each config.frag option stuck in .config; echo any that did not.
   while IFS='=' read -r key val; do
     case "$key" in ''|\#*) continue ;; esac
-    if ! grep -q "^${key}=" .config; then
-      echo "[WARN] config.frag option did not stick: $key=$val"
+    if [ "$val" = "n" ]; then
+      # =n options appear as "# CONFIG_X is not set" in .config
+      if ! grep -q "^${key}=" .config && ! grep -q "^# ${key} is not set" .config; then
+        echo "[WARN] config.frag option did not stick: $key=$val"
+      fi
+    else
+      if ! grep -q "^${key}=" .config; then
+        echo "[WARN] config.frag option did not stick: $key=$val"
+      fi
     fi
   done < config.frag
 
@@ -48,6 +55,7 @@ build: |
   make modules_install ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE INSTALL_MOD_PATH=$PKGDIR
 
   # Install kernel image
+  mkdir -p $PKGDIR/boot
   if [ "$ARCH" = "x86_64" ]; then
     cp arch/x86/boot/bzImage $PKGDIR/boot/vmlinuz-linux
   else

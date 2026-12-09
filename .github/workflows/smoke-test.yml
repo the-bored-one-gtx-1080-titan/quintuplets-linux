@@ -40,10 +40,14 @@ jobs:
           tar -xf busybox-1.36.1.tar.bz2
           cd busybox-1.36.1
           make defconfig
+          # Disable networking (tc.c needs newer kernel headers we lack)
+          sed -i 's/^CONFIG_[A-Z0-9_]*NET[A-Z0-9_]*=y/# CONFIG_& is not set/' .config
+          # Enable static build
           sed -i 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/' .config
           sed -i 's/^CONFIG_STATIC=.*/CONFIG_STATIC=y/' .config
           grep -q '^CONFIG_STATIC=' .config || echo 'CONFIG_STATIC=y' >> .config
-          make olddefconfig >/dev/null 2>&1 || true
+          # Accept defaults for new prompts non-interactively
+          yes '' | make oldconfig >/dev/null 2>&1 || true
           make -j$(nproc)
           cp busybox $GITHUB_WORKSPACE/busybox
 

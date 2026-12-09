@@ -1,0 +1,77 @@
+name: Build Kernel (x86_64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'packages/core/kernel/**'
+      - '.github/workflows/kernel-only.yml'
+
+jobs:
+  build-kernel:
+    name: Build Linux Kernel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc flex bison libssl-dev libelf-dev gcc-14 gcc-multilib make
+
+      - name: Install yq (mikefarah)
+        run: |
+          wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.2/yq_linux_amd64
+          chmod +x /usr/local/bin/yq
+
+      - name: Build kernel package
+        run: |
+          source ci/common.sh
+          export CC=gcc-14
+          export ARCH=x86_64
+
+          BUILD_DIR=$(mktemp -d)
+          PKGDIR="$BUILD_DIR/pkg"
+          SRCDIR="$BUILD_DIR/src"
+          mkdir -p "$PKGDIR" "$SRCDIR"
+
+          RECIPE_FILE="packages/core/kernel/recipe.yml"
+          NAME=$(yq eval '.name' "$RECIPE_FILE")
+          VERSION=$(yq eval '.version' "$RECIPE_FILE")
+          SOURCE_URL=$(yq eval '.source.url' "$RECIPE_FILE")
+          SOURCE_SHA256=$(yq eval '.source.sha256' "$RECIPE_FILE")
+
+          SOURCE_FILE="$SRCDIR/source"
+          for attempt in 1 2 3; do
+            if curl -L --connect-timeout 30 --max-time 180 --retry 2 --retry-delay 10 -o "$SOURCE_FILE" "$SOURCE_URL"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "[ERROR] Failed to download $SOURCE_URL after 3 attempts" >&2
+              exit 1
+            fi
+            echo "[WARN] Download attempt $attempt failed, retrying in 10s..."
+            sleep 10
+          done
+          echo "$SOURCE_SHA256  $SOURCE_FILE" | sha256sum -c -
+
+          tar -xJf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1
+
+          cp packages/core/kernel/config.frag "$SRCDIR/config.frag"
+
+          cd "$SRCDIR"
+          eval "$(yq eval '.build' "$RECIPE_FILE")"
+
+          PKG_FILE="$NAME-$VERSION-x86_64.pkg.tar.zst"
+          cd "$PKGDIR"
+          tar --zstd -cf "${GITHUB_WORKSPACE}/${PKG_FILE}" .
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-x86_64
+          path: "*.pkg.tar.zst"
+          retention-days: 30

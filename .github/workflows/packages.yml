@@ -18,7 +18,7 @@ on:
 jobs:
   build-packages:
     name: Build All Packages
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - name: Checkout
@@ -185,11 +185,6 @@ jobs:
             # Copy any recipe-local config.frag into the source tree (e.g. kernel config)
             if [ -f "$path/config.frag" ]; then
               cp "$path/config.frag" "$SRCDIR/config.frag"
-            fi
-
-            # Copy any recipe-local patch scripts into the source tree
-            if [ -f "$path/patch_vmlinux.sh" ]; then
-              cp "$path/patch_vmlinux.sh" "$SRCDIR/patch_vmlinux.sh"
             fi
 
             # Extract (auto-detect compression by extension); skip for directory copies

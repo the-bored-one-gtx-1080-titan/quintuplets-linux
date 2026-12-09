@@ -18,10 +18,13 @@ Do NOT work on compositor, GRUB, themes, drivers, mesa, wlroots, calamares, ISO.
 | # | databaseId | workflow | conclusion | error summary |
 |---|------------|----------|------------|---------------|
 | 1 | 48417006469 | Build Kernel (x86_64) | success | n/a |
+| 2 | 48418765586 | QEMU Smoke Test | failure | tar: boot/vmlinuz-linux: Not found in archive (archive uses ./ prefix) |
 
 ## Changes
 
 - Created NOTES.md (this file)
+- Added smoke-test.yml (commit ddd253e)
+- Fixed smoke-test.yml tar extraction path (commit 2038a22)
 
 ## Next
-Step 2: Create smoke-test.yml — build static busybox into initramfs with /init printing "QUINTUPLETS_BOOT_OK", boot in QEMU, check for marker, upload serial output artifact.
+Step 2 continued: re-run smoke test (run 3) with fixed extraction path.

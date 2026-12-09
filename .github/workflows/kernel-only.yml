@@ -32,6 +32,8 @@ jobs:
           set -o pipefail
           source ci/common.sh
           export CC=gcc-14
+          export STRIP=strip
+          export CROSS_COMPILE=
           export ARCH=x86_64
 
           BUILD_DIR=$(mktemp -d)
@@ -66,8 +68,7 @@ jobs:
           cp "$RECIPE_DIR/config.frag" "$SRCDIR/config.frag"
 
           cd "$SRCDIR"
-          eval "$BUILD_SCRIPT" 2>&1 | tee build.log
-          cp build.log "$GITHUB_WORKSPACE/build.log"
+          eval "$BUILD_SCRIPT" 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
           PKG_FILE="$NAME-$VERSION-x86_64.pkg.tar.zst"
           cd "$PKGDIR"

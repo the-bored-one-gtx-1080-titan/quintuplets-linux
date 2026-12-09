@@ -21,14 +21,14 @@ Do NOT work on compositor, GRUB, themes, drivers, mesa, wlroots, calamares, ISO.
 | 2 | 48418765586 | QEMU Smoke Test | failure | tar: boot/vmlinuz-linux: Not found in archive (archive uses ./ prefix) |
 | 3 | 48419159726 | QEMU Smoke Test | failure | busybox build: networking/tc.c header errors (TCA_CBQ_MAX undeclared, etc.) |
 | 4 | 48419696000 | QEMU Smoke Test | cancelled | stuck on busybox build (>10 min, make olddefconfig hang) |
-| 5 | 48423600768 | QEMU Smoke Test | in_progress | stuck on busybox build (>60 min, same hang) |
+| 5 | 48423600768 | QEMU Smoke Test | cancelled | stuck on busybox build (>90 min, same hang) |
 
 ## STOP — Budget rule triggered
 
 The same error (busybox build hanging on config step) has appeared twice after fix attempts:
 - Run 3: fixed by removing NET configs from .config → but then `make oldconfig` with `yes ''` hung
 - Run 4: switched to `make olddefconfig` + `sed /NET/d` → hung again (>10 min)
-- Run 5: same fix → hung again (>60 min, still running)
+- Run 5: same fix → hung again (>90 min, cancelled by GitHub timeout)
 
 Per budget rule: "If the same error appears twice after you tried to fix it, STOP and write your analysis in NOTES.md instead of trying a third hack."
 

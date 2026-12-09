@@ -39,11 +39,13 @@ jobs:
           SRCDIR="$BUILD_DIR/src"
           mkdir -p "$PKGDIR" "$SRCDIR"
 
-          RECIPE_FILE="packages/core/kernel/recipe.yml"
+          RECIPE_DIR="$GITHUB_WORKSPACE/packages/core/kernel"
+          RECIPE_FILE="$RECIPE_DIR/recipe.yml"
           NAME=$(yq eval '.name' "$RECIPE_FILE")
           VERSION=$(yq eval '.version' "$RECIPE_FILE")
           SOURCE_URL=$(yq eval '.source.url' "$RECIPE_FILE")
           SOURCE_SHA256=$(yq eval '.source.sha256' "$RECIPE_FILE")
+          BUILD_SCRIPT=$(yq eval '.build' "$RECIPE_FILE")
 
           SOURCE_FILE="$SRCDIR/source"
           for attempt in 1 2 3; do
@@ -61,10 +63,10 @@ jobs:
 
           tar -xJf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1
 
-          cp packages/core/kernel/config.frag "$SRCDIR/config.frag"
+          cp "$RECIPE_DIR/config.frag" "$SRCDIR/config.frag"
 
           cd "$SRCDIR"
-          eval "$(yq eval '.build' "$RECIPE_FILE")" 2>&1 | tee build.log
+          eval "$BUILD_SCRIPT" 2>&1 | tee build.log
           cp build.log "$GITHUB_WORKSPACE/build.log"
 
           PKG_FILE="$NAME-$VERSION-x86_64.pkg.tar.zst"

@@ -9,11 +9,6 @@ on:
         type: choice
         options: [both, x86_64, aarch64]
         default: 'x86_64'
-  push:
-    paths:
-      - 'packages/**'
-      - '.github/workflows/packages.yml'
-      - 'ci/**'
 
 jobs:
   build-packages:

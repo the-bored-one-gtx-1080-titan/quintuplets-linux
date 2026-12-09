@@ -35,6 +35,14 @@ build: |
   cat config.frag >> .config
   make olddefconfig
 
+  # Verify each config.frag option stuck in .config; echo any that did not.
+  while IFS='=' read -r key val; do
+    case "$key" in ''|\#*) continue ;; esac
+    if ! grep -q "^${key}=" .config; then
+      echo "[WARN] config.frag option did not stick: $key=$val"
+    fi
+  done < config.frag
+
   make bzImage -j$(nproc) ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE
   make modules -j$(nproc) ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE
   make modules_install ARCH=$ARCH CROSS_COMPILE=$CROSS_COMPILE INSTALL_MOD_PATH=$PKGDIR

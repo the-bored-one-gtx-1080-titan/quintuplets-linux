@@ -2,10 +2,10 @@ name: Build Kernel (x86_64)
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'packages/core/kernel/**'
-      - '.github/workflows/kernel-only.yml'
+
+concurrency:
+  group: kernel-only-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-kernel:
@@ -29,6 +29,7 @@ jobs:
 
       - name: Build kernel package
         run: |
+          set -o pipefail
           source ci/common.sh
           export CC=gcc-14
           export ARCH=x86_64
@@ -63,7 +64,8 @@ jobs:
           cp packages/core/kernel/config.frag "$SRCDIR/config.frag"
 
           cd "$SRCDIR"
-          eval "$(yq eval '.build' "$RECIPE_FILE")"
+          eval "$(yq eval '.build' "$RECIPE_FILE")" 2>&1 | tee build.log
+          cp build.log "$GITHUB_WORKSPACE/build.log"
 
           PKG_FILE="$NAME-$VERSION-x86_64.pkg.tar.zst"
           cd "$PKGDIR"
@@ -74,4 +76,12 @@ jobs:
         with:
           name: kernel-x86_64
           path: "*.pkg.tar.zst"
+          retention-days: 30
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-build-log
+          path: build.log
           retention-days: 30

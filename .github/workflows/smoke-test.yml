@@ -1,0 +1,90 @@
+name: QEMU Smoke Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    name: QEMU Boot Smoke Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            wget tar gzip cpio qemu-system-x86
+
+      - name: Download latest kernel artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=$(gh run list --workflow "Build Kernel (x86_64)" --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "KERNEL_RUN_ID=$RUN_ID" >> $GITHUB_ENV
+          echo "Latest kernel build run: $RUN_ID"
+          gh run download "$RUN_ID" --name kernel-x86_64 --dir /tmp/kernel
+          ls -la /tmp/kernel/
+
+      - name: Extract bzImage
+        run: |
+          cd /tmp/kernel
+          tar --zstd -xf *.pkg.tar.zst boot/vmlinuz-linux
+          cp boot/vmlinuz-linux $GITHUB_WORKSPACE/bzImage
+
+      - name: Build static busybox
+        run: |
+          wget https://busybox.net/downloads/busybox-1.36.1.tar.bz2
+          tar -xf busybox-1.36.1.tar.bz2
+          cd busybox-1.36.1
+          make defconfig
+          sed -i 's/^.*CONFIG_STATIC.*/CONFIG_STATIC=y/' .config
+          grep -q '^CONFIG_STATIC=' .config || echo 'CONFIG_STATIC=y' >> .config
+          make olddefconfig >/dev/null 2>&1 || true
+          make -j$(nproc)
+          cp busybox $GITHUB_WORKSPACE/busybox
+
+      - name: Create initramfs
+        run: |
+          rm -rf initramfs
+          mkdir -p initramfs/bin initramfs/proc initramfs/sys
+          cp $GITHUB_WORKSPACE/busybox initramfs/bin/busybox
+          ln -s busybox initramfs/bin/sh
+          ln -s busybox initramfs/bin/poweroff
+          cat > initramfs/init <<'INITEOF'
+          #!/bin/sh
+          echo "QUINTUPLETS_BOOT_OK"
+          exec /bin/sh
+          INITEOF
+          chmod +x initramfs/init
+          cd initramfs
+          find . -print0 | cpio --null -o -H newc | gzip > $GITHUB_WORKSPACE/initramfs.cpio.gz
+
+      - name: Run QEMU smoke test
+        run: |
+          timeout 120 qemu-system-x86_64 \
+            -kernel bzImage \
+            -initrd initramfs.cpio.gz \
+            -nographic \
+            -append "console=ttyS0 panic=1" \
+            | tee serial.log || true
+
+      - name: Check boot marker
+        run: |
+          if grep -q "QUINTUPLETS_BOOT_OK" serial.log; then
+            echo "QEMU SMOKE TEST PASSED"
+            exit 0
+          else
+            echo "QEMU SMOKE TEST FAILED - QUINTUPLETS_BOOT_OK not found"
+            exit 1
+          fi
+
+      - name: Upload serial log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-log
+          path: serial.log
+          retention-days: 30

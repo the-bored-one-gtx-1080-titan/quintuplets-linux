@@ -68,4 +68,7 @@ Do NOT touch the compositor, mesa, wlroots, calamares, mkosi or the 16 other pac
 - Created .github/workflows/iso-prototype.yml (BIOS+UEFI ISO via grub-mkrescue, themed GRUB menu, busybox-static initramfs, QEMU -cdrom boot test)
 
 ## Next
-Trigger run 1: gh workflow run .github/workflows/iso-prototype.yml (or workflow_dispatch on the repo default branch? it's on branch overnight).
+Trigger run 1: BLOCKED — `gh workflow run iso-prototype.yml --ref overnight` and `gh api .../dispatches -f ref=overnight` both 404 because GitHub only dispatches workflow files that exist on the default branch (`main`), and I was told never to push to main.
+Options:
+  (a) User triggers run 1 via GitHub Actions UI → workflow_dispatch on branch `overnight`, then report back the databaseId so I can `gh run watch <id> --exit-status`.
+  (b) User approves pushing just the workflow file to main so `gh workflow run` can trigger it (feature work stays on `overnight`, no merge).

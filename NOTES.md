@@ -33,3 +33,12 @@ The user supplied a completely different fix: use `busybox-static` from apt (no 
 
 ## Run log (continuing)
 
+| # | databaseId | workflow | conclusion | error summary |
+|---|------------|----------|------------|---------------|
+| 6 | 48478264855 | QEMU Smoke Test | success | n/a |
+
+## Goal achieved ✅
+
+Kernel + busybox initramfs boots in QEMU, verified in CI.
+- Kernel build run 48417006469: success (pkg.tar.zst with boot/vmlinuz-linux)
+- QEMU smoke test run 48478264855: success (QUINTUPLETS_BOOT_OK found in serial.log)

@@ -42,3 +42,30 @@ The user supplied a completely different fix: use `busybox-static` from apt (no 
 Kernel + busybox initramfs boots in QEMU, verified in CI.
 - Kernel build run 48417006469: success (pkg.tar.zst with boot/vmlinuz-linux)
 - QEMU smoke test run 48478264855: success (QUINTUPLETS_BOOT_OK found in serial.log)
+
+---
+
+# NOTES — ISO prototype goal (new)
+
+## Goal
+A bootable prototype ISO (BIOS + UEFI) with a themed GRUB menu that boots our kernel into a busybox shell.
+Do NOT touch the compositor, mesa, wlroots, calamares, mkosi or the 16 other packages.
+
+## Rules
+- Log everything here (NOTES.md), commit it.
+- Use gh run IDs (databaseId), never run numbers. Trigger with `gh workflow run`.
+- Wait with `gh run watch <databaseId> --exit-status`. One run at a time.
+- NEVER cancel a run. NEVER create loop/cron tasks.
+- Budget: max 6 workflow runs total. If same error appears twice after a fix attempt, STOP and write analysis here.
+
+## Run log
+
+| # | databaseId | workflow | conclusion | error summary |
+|---|------------|----------|------------|---------------|
+
+## Changes
+
+- Created .github/workflows/iso-prototype.yml (BIOS+UEFI ISO via grub-mkrescue, themed GRUB menu, busybox-static initramfs, QEMU -cdrom boot test)
+
+## Next
+Trigger run 1: gh workflow run .github/workflows/iso-prototype.yml (or workflow_dispatch on the repo default branch? it's on branch overnight).

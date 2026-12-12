@@ -155,16 +155,6 @@ jobs:
             # from the sysroot.
             SYSROOT="$GITHUB_WORKSPACE/sysroot"
             mkdir -p "$SYSROOT/usr/include" "$SYSROOT/usr/lib/pkgconfig" "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
-            # Point pkg-config at sysroot dirs first (built packages), then system dirs.
-            # No PKG_CONFIG_SYSROOT_DIR: system .pc files keep prefix=/usr (host /usr),
-            # built packages' .pc files get prefix rewritten to $SYSROOT/usr below.
-            export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig"
-            # -isystem (not -I): sysroot headers are treated as system headers, exempt
-            # from -pedantic/-Werror. This prevents glibc GNU extensions (__int128,
-            # _Float32, #include_next, ...) from becoming hard errors in packages like
-            # seatd and foot that compile with -std=c11 -pedantic -Werror.
-            export CPPFLAGS="-isystem $SYSROOT/usr/include ${CPPFLAGS:-}"
-            export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
 
             RECIPE_FILE="$path/recipe.yml"
             NAME=$(yq eval '.name' "$RECIPE_FILE")
@@ -183,8 +173,19 @@ jobs:
             # Without this, foot cannot find pixman-1 and any later package using system
             # -dev libraries sees headers missing under $SYSROOT.
             export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig"
-            export PKG_CONFIG_SYSROOT_DIR="$SYSROOT"
-            export CPPFLAGS="-I$SYSROOT/usr/include ${CPPFLAGS:-}"
+            # Copy system headers into sysroot so packages needing system -dev libraries
+            # (e.g. libxkbcommon needs libxml/parser.h) can find them. Use -isystem (below)
+            # so these headers are exempt from -pedantic/-Werror, fixing the seatd/foot
+            # regressions where glibc GNU extensions (__int128, _Float32, #include_next)
+            # became hard errors under -std=c11 -pedantic -Werror.
+            cp -r /usr/include/* "$SYSROOT/usr/include/" 2>/dev/null || true
+            cp /usr/lib/pkgconfig/*.pc "$SYSROOT/usr/lib/pkgconfig/" 2>/dev/null || true
+            cp /usr/lib/x86_64-linux-gnu/pkgconfig/*.pc "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig/" 2>/dev/null || true
+            cp /usr/share/pkgconfig/*.pc "$SYSROOT/usr/share/pkgconfig/" 2>/dev/null || true
+            # No PKG_CONFIG_SYSROOT_DIR: system .pc files keep prefix=/usr (host /usr),
+            # built packages' .pc files get prefix rewritten to $SYSROOT/usr below.
+            export PKG_CONFIG_SYSROOT_DIR=""
+            export CPPFLAGS="-isystem $SYSROOT/usr/include ${CPPFLAGS:-}"
             export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
 
             BUILD_DIR=$(mktemp -d)

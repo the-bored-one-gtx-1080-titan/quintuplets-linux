@@ -77,7 +77,7 @@ jobs:
             libcap-dev libseccomp-dev libkmod-dev \
             libmtdev-dev libevdev-dev libwacom-dev \
             libpciaccess-dev \
-            libxml2-dev libmount-dev valgrind-dev \
+            libxml2-dev libmount-dev \
             libwayland-bin libwayland-dev \
             libcurl4-openssl-dev \
             libutf8proc-dev \

@@ -49,6 +49,7 @@ jobs:
           cat > initramfs/init <<'INITEOF'
           #!/bin/busybox sh
           echo "Quintuplets Linux prototype"
+          echo QUINTUPLETS_BOOT_OK
           mount -t proc proc /proc
           mount -t sysfs sys /sys
           mount -t devtmpfs devtmpfs /dev

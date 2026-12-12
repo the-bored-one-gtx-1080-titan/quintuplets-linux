@@ -20,7 +20,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools busybox-static python3-pil
+            grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools busybox-static python3-pil qemu-system-x86
 
       - name: Download latest kernel artifact
         env:

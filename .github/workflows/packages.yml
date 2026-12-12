@@ -153,6 +153,10 @@ jobs:
             SYSROOT="$GITHUB_WORKSPACE/sysroot"
             mkdir -p "$SYSROOT/usr/lib/pkgconfig" "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
             export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+            # PKG_CONFIG_SYSROOT_DIR makes pkg-config treat $SYSROOT as the root
+            # for all paths in .pc files (prefix, libdir, includedir), so our
+            # built pixman/libdrm/etc. are found without rewriting .pc files.
+            export PKG_CONFIG_SYSROOT_DIR="$SYSROOT"
             export CPPFLAGS="-I$SYSROOT/usr/include ${CPPFLAGS:-}"
             export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
 
@@ -266,11 +270,8 @@ jobs:
                   ;;
                 *)
                   tar --zstd -xf "${GITHUB_WORKSPACE}/${PKG_FILE}" -C "$SYSROOT"
-                  # Rewrite pkg-config prefix from /usr to $SYSROOT/usr so
-                  # dependent packages find our built libs first.
-                  for pc in "$SYSROOT"/usr/lib/pkgconfig/*.pc "$SYSROOT"/usr/lib/x86_64-linux-gnu/pkgconfig/*.pc "$SYSROOT"/usr/share/pkgconfig/*.pc; do
-                    [ -e "$pc" ] && sed -i "s|^prefix=/usr|prefix=$SYSROOT/usr|" "$pc"
-                  done
+                  # No prefix rewriting needed: PKG_CONFIG_SYSROOT_DIR maps
+                  # /usr prefixes in .pc files to $SYSROOT/usr automatically.
                   ;;
               esac
               # A build that "succeeds" but installs nothing (e.g. meson setup failed but the

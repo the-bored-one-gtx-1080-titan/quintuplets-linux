@@ -152,15 +152,7 @@ jobs:
             # dependencies — they are the base system — so they are excluded
             # from the sysroot.
             SYSROOT="$GITHUB_WORKSPACE/sysroot"
-            mkdir -p "$SYSROOT/usr/lib/pkgconfig" "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
-            export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-            # PKG_CONFIG_SYSROOT_DIR makes pkg-config treat $SYSROOT as the root
-            # for all paths in .pc files (prefix, libdir, includedir), so our
-            # built pixman/libdrm/etc. are found without rewriting .pc files.
-            export PKG_CONFIG_SYSROOT_DIR="$SYSROOT"
-            export CPPFLAGS="-I$SYSROOT/usr/include ${CPPFLAGS:-}"
-            export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
-
+            mkdir -p "$SYSROOT/usr/include" "$SYSROOT/usr/lib/pkgconfig" "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
             # Copy system headers and .pc files into sysroot so that
             # PKG_CONFIG_SYSROOT_DIR works uniformly for system packages
             # (valgrind, libmount, libxml2, libevdev, libwacom, libpng, etc.)
@@ -183,6 +175,17 @@ jobs:
 
             # Configure cross-compilation environment (sets ARCH, CHOST, CBUILD, STRIP, CC, CXX)
             setup_cross_env "$arch"
+
+            # Re-apply sysroot pkg-config/include/lib paths AFTER setup_cross_env, because
+            # setup_cross_env resets PKG_CONFIG_PATH to the system-only dirs (/usr/lib/pkgconfig,
+            # /usr/share/pkgconfig) — wiping the sysroot paths set above and omitting the
+            # multiarch dir (/usr/lib/x86_64-linux-gnu/pkgconfig) where pixman-1.pc lives.
+            # Without this, foot cannot find pixman-1 and any later package using system
+            # -dev libraries sees headers missing under $SYSROOT.
+            export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig"
+            export PKG_CONFIG_SYSROOT_DIR="$SYSROOT"
+            export CPPFLAGS="-I$SYSROOT/usr/include ${CPPFLAGS:-}"
+            export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
 
             BUILD_DIR=$(mktemp -d)
             PKGDIR="$BUILD_DIR/pkg"

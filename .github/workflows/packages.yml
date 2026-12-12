@@ -74,7 +74,7 @@ jobs:
             gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
             scdoc valgrind check doxygen \
             spirv-tools libvulkan-dev \
-            libcap-dev libseccomp-dev libkmod-dev \
+            libcap-dev libseccomp-dev libkmod-dev libsystemd-dev \
             libmtdev-dev libevdev-dev libwacom-dev \
             libpciaccess-dev \
             libxml2-dev libmount-dev \
@@ -173,15 +173,20 @@ jobs:
             # Without this, foot cannot find pixman-1 and any later package using system
             # -dev libraries sees headers missing under $SYSROOT.
             export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig"
-            # Copy system headers into sysroot so packages needing system -dev libraries
-            # (e.g. libxkbcommon needs libxml/parser.h) can find them. Use -isystem (below)
-            # so these headers are exempt from -pedantic/-Werror, fixing the seatd/foot
-            # regressions where glibc GNU extensions (__int128, _Float32, #include_next)
-            # became hard errors under -std=c11 -pedantic -Werror.
-            cp -r /usr/include/* "$SYSROOT/usr/include/" 2>/dev/null || true
-            cp /usr/lib/pkgconfig/*.pc "$SYSROOT/usr/lib/pkgconfig/" 2>/dev/null || true
-            cp /usr/lib/x86_64-linux-gnu/pkgconfig/*.pc "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig/" 2>/dev/null || true
-            cp /usr/share/pkgconfig/*.pc "$SYSROOT/usr/share/pkgconfig/" 2>/dev/null || true
+            # Fast-fail assertion: the sysroot must never contain host system
+            # headers (limits.h, stdlib.h, linux/types.h, ...). If any appear,
+            # a base package leaked into the sysroot or a host header copy
+            # slipped in — both cause the seatd/foot regression class where
+            # glibc GNU extensions (__int128, _Float32, #include_next) become
+            # hard errors under -std=c11 -pedantic -Werror.
+            SYSROOT_HEADERS=$(find "$SYSROOT" -name limits.h -o -name stdlib.h -o -path '*/linux/types.h' 2>/dev/null || true)
+            if [ -n "$SYSROOT_HEADERS" ]; then
+              echo "[ERROR] Host system headers found in sysroot: $SYSROOT_HEADERS" | tee -a "$LOG"
+              echo "This causes -std=c11 -pedantic -Werror failures in seatd/foot/systemd." | tee -a "$LOG"
+              echo "$pkg|$path|sysroot contaminated with host headers" >> "$GITHUB_WORKSPACE/failures.txt"
+              rm -rf "$BUILD_DIR"
+              continue
+            fi
             # No PKG_CONFIG_SYSROOT_DIR: system .pc files keep prefix=/usr (host /usr),
             # built packages' .pc files get prefix rewritten to $SYSROOT/usr below.
             export PKG_CONFIG_SYSROOT_DIR=""

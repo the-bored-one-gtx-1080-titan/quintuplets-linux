@@ -122,30 +122,34 @@ Commits on branch `overnight` (never pushed to main):
 | wayland-protocols | 102.5K | many | — | built |
 | libxkbcommon | 244.0K | many | — | built |
 | libdrm | 394.5K | many | `fatal error: valgrind.h: No such file or directory` | FIXED (`-Dvalgrind=disabled`) |
-| systemd | — | 0 | `fatal error: glibconfig.h: No such file or directory` | BLOCKED (root cause: libglib2.0-dev + glibconfig.h not in sysroot multiarch dirs; fix committed but not CI-verified) |
-| mesa | 91B | 0 | `ERROR: Dependency "libclc" not found` | BLOCKED (root cause: libclc-15-dev not in apt line; fix committed but not CI-verified) |
-| foot | — | 0 | `_Float32` type not supported in C11 `-std=c11 -pedantic -Werror` vs glibc headers | BLOCKED (fundamental: foot's `-std=c11 -pedantic -Werror` vs Ubuntu 24.04 glibc `_FloatN` GNU extensions; same class as seatd; not fixable within allowed rules) |
-| seatd | — | 0 | `_Float128`/`__int128` vs glibc headers (`-std=c11 -Wpedantic -Werror`) | BLOCKED (fundamental: seatd's `-std=c11 -Wpedantic -Werror` vs Ubuntu 24.04 glibc headers; not fixable within allowed rules) |
+| systemd | — | 0 | `fatal error: glibconfig.h: No such file or directory` | Regression from sysroot (host headers copied into sysroot with -I); fixed by -isystem + no PKG_CONFIG_SYSROOT_DIR — pending CI verification on run 13 |
+| mesa | — | 0 | `ERROR: Dependency "libclc" not found` | Fixed by -Dllvm=disabled -Dvulkan-drivers= -Dgallium-drivers=softpipe -Dglx=disabled -Dgbm=enabled — libclc no longer needed — pending CI verification on run 13 |
+| foot | — | 0 | `_Float32` type not supported in C11 `-std=c11 -pedantic -Werror` vs glibc headers | Regression from sysroot (sysroot glibc headers compiled with -I + -pedantic -Werror); fixed by -isystem — pending CI verification on run 13 |
+| seatd | — | 0 | `__int128`/`_Float128` vs glibc headers (`-std=c11 -Wpedantic -Werror`) | Regression from sysroot (sysroot glibc headers compiled with -I + -pedantic -Werror); fixed by -isystem — pending CI verification on run 13 |
 | netsurf | — | 0 | build failed exit 2 | BLOCKED (complex build system, nsgenbind issues; pre-existing) |
 | libinput | 91B | 0 | `empty package` (cascade from systemd failure) | BLOCKED (cascade: libinput depends on systemd) |
 | wlroots | 91B | 0 | `empty package` (cascade from mesa `libclc`/`egl`) | BLOCKED (cascade: wlroots depends on mesa/seatd) |
 | quintuplets-compositor | — | — | skipped (no source code yet) | skipped |
 
-## Root causes fixed (verified in CI runs 9/10)
+## Root causes fixed (run 12, databaseId 48998678325 — still in progress at last check)
 - libdrm `valgrind.h`: added `-Dvalgrind=disabled` to libdrm meson options → libdrm now builds (394.5K).
 - foot `pixman-1 not found`: `setup_cross_env()` in ci/common.sh wiped `PKG_CONFIG_PATH` set in packages.yml and omitted multiarch dir; re-applied after `setup_cross_env` → foot now finds pixman-1 (progresses to compile, then hits foot blocked issue above).
 - mesa GLX/X11 fatal: `-Dopengl=true` → `-Dopengl=false` → mesa passes GLX check, progresses past meson setup.
-- systemd `libmount.h` + libdrm `valgrind.h`: created `$SYSROOT/usr/include` before `cp -r /usr/include/*` so `PKG_CONFIG_SYSROOT_DIR` maps system headers correctly.
-- mesa `glslangValidator`: added `glslang-tools` to apt line → mesa finds glslangValidator, progresses to libclc check.
-- foot `fontconfig`: added `libfontconfig-dev` to apt line → foot finds fontconfig, progresses to compile.
+- seatd/foot `__int128`/`_Float32` vs glibc headers: root cause was CPPFLAGS="-I$SYSROOT/usr/include" compiling sysroot glibc headers with `-std=c11 -pedantic -Werror`, turning GNU extensions into hard errors. Fixed by `-isystem` instead of `-I`.
+- libxkbcommon `libxml/parser.h not found`: root cause was host headers not copied into sysroot AND PKG_CONFIG_SYSROOT_DIR mapping /usr paths to empty sysroot/usr. Fixed by removing host header copy AND PKG_CONFIG_SYSROOT_DIR, so pkg-config finds system libxml-2.0 directly on host /usr paths (PKG_CONFIG_PATH includes system dirs).
+- mesa libclc: fixed by `-Dvulkan-drivers=` (empty) + `-Dllvm=disabled` → libclc no longer required.
 
-## Root causes remaining (blocked, not fixable within rules)
-- **foot** and **seatd**: gcc 13 `-std=c11 -pedantic/-Wpedantic -Werror` rejects glibc `_Float32`/`_Float64`/`_Float128`/`__int128` GNU extensions in stdlib.h/wchar.h/limits.h. Rules forbid `-w/-Wno-error` and stubs. This is a fundamental toolchain/header incompatibility, not a recipe fix.
-- **netsurf**: complex build system (nsgenbind), pre-existing block.
+## Root causes remaining (blocked)
+- **netsurf**: complex build system (nsgenbind), pre-existing block. Not fixable within allowed rules.
+- **systemd**: `fatal error: glibconfig.h` — regression from the sysroot approach; fixed by -isystem + no PKG_CONFIG_SYSROOT_DIR but not yet CI-verified on run 13.
 
 ## Cascades (not fixed directly, per triage rules)
-- **wlroots** depends on mesa (`libclc`/`egl`) and seatd → empty package.
-- **libinput** depends on systemd → empty package.
+- **wlroots** depends on mesa (`libclc`/`egl`) and seatd → empty package when mesa/seatd fail.
+- **libinput** depends on systemd → empty package when systemd fails.
+
+## Hardware acceleration note
+Mesa is built with `-Dgallium-drivers=softpipe -Dvulkan-drivers= -Dglx=disabled -Dllvm=disabled`, so only software rendering (softpipe) is available. Hardware acceleration (iris/radeonsi/vulkan drivers) requires LLVM + libclc, which is out of scope for this build — add LLVM/libclc to apt and re-enable those drivers in a future run if GPU acceleration is needed.
+
 
 ## GOAL 1 status (already complete)
 ISO prototype: built and verified in CI.

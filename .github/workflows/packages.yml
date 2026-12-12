@@ -121,21 +121,24 @@ jobs:
           export CCACHE_DIR=~/.ccache
           set +e   # continue past individual package failures
 
-          : > failures.txt
-          : > skipped.txt
-          mkdir -p logs
+          : > "$GITHUB_WORKSPACE/failures.txt"
+          : > "$GITHUB_WORKSPACE/skipped.txt"
+          mkdir -p "$GITHUB_WORKSPACE/logs"
 
           while IFS='|' read -r pkg path arch; do
             [ -z "$pkg" ] && continue
 
+            LOG="$GITHUB_WORKSPACE/logs/${pkg}.log"
+            : > "$LOG"
+
             # Skip quintuplets-compositor: no source code yet
             if [ "$pkg" = "quintuplets-compositor" ]; then
-              echo "$pkg: SKIPPED (no source code yet)" | tee -a "logs/${pkg}.log"
-              echo "$pkg|skipped|no source code yet" >> skipped.txt
+              echo "$pkg: SKIPPED (no source code yet)" | tee -a "$LOG"
+              echo "$pkg|skipped|no source code yet" >> "$GITHUB_WORKSPACE/skipped.txt"
               continue
             fi
 
-            echo "=== Building $pkg ($arch) ===" | tee -a "logs/${pkg}.log"
+            echo "=== Building $pkg ($arch) ===" | tee -a "$LOG"
 
             RECIPE_FILE="$path/recipe.yml"
             NAME=$(yq eval '.name' "$RECIPE_FILE")
@@ -164,12 +167,12 @@ jobs:
               fi
               if [ -d "$LOCAL_PATH" ]; then
                 cp -r "$LOCAL_PATH/." "$SRCDIR/"
-                echo "[INFO] Copied local source directory for $pkg" | tee -a "logs/${pkg}.log"
+                echo "[INFO] Copied local source directory for $pkg" | tee -a "$LOG"
               elif [ -e "$LOCAL_PATH" ]; then
                 cp "$LOCAL_PATH" "$SOURCE_FILE"
               else
-                echo "[ERROR] Local source not found: $SOURCE_URL" >&2 | tee -a "logs/${pkg}.log"
-                echo "$pkg|$path|local source not found" >> failures.txt
+                echo "[ERROR] Local source not found: $SOURCE_URL" | tee -a "$LOG"
+                echo "$pkg|$path|local source not found" >> "$GITHUB_WORKSPACE/failures.txt"
                 rm -rf "$BUILD_DIR"
                 continue
               fi
@@ -181,22 +184,28 @@ jobs:
                   break
                 fi
                 if [ "$attempt" -eq 3 ]; then
-                  echo "[ERROR] Failed to download $SOURCE_URL after 3 attempts" >&2 | tee -a "logs/${pkg}.log"
+                  echo "[ERROR] Failed to download $SOURCE_URL after 3 attempts" | tee -a "$LOG"
                   FETCH_OK=1
                   break
                 fi
-                echo "[WARN] Download attempt $attempt failed for $pkg, retrying in 10s..." | tee -a "logs/${pkg}.log"
+                echo "[WARN] Download attempt $attempt failed for $pkg, retrying in 10s..." | tee -a "$LOG"
                 sleep 10
               done
-              if [ "$FETCH_OK" -eq 0 ] && [ "$SOURCE_SHA256" != "local-source" ] && [ -n "$SOURCE_SHA256" ]; then
+              # A download failure is a real failure: record and move on.
+              if [ "$FETCH_OK" -ne 0 ]; then
+                echo "$pkg|$path|download failed" >> "$GITHUB_WORKSPACE/failures.txt"
+                rm -rf "$BUILD_DIR"
+                continue
+              fi
+              if [ "$SOURCE_SHA256" != "local-source" ] && [ -n "$SOURCE_SHA256" ]; then
                 if ! echo "$SOURCE_SHA256  $SOURCE_FILE" | sha256sum -c -; then
-                  echo "[ERROR] sha256 mismatch for $pkg" | tee -a "logs/${pkg}.log"
-                  echo "$pkg|$path|sha256 mismatch" >> failures.txt
+                  echo "[ERROR] sha256 mismatch for $pkg" | tee -a "$LOG"
+                  echo "$pkg|$path|sha256 mismatch" >> "$GITHUB_WORKSPACE/failures.txt"
                   rm -rf "$BUILD_DIR"
                   continue
                 fi
               else
-                echo "[INFO] Skipping sha256 check for local source: $pkg" | tee -a "logs/${pkg}.log"
+                echo "[INFO] Skipping sha256 check for local source: $pkg" | tee -a "$LOG"
               fi
             fi
 
@@ -214,13 +223,14 @@ jobs:
               esac
             fi
 
-            # Run build (continue on error)
+            # Run build (continue on error). tee writes to the absolute log path
+            # under $GITHUB_WORKSPACE so it survives rm -rf "$BUILD_DIR".
             cd "$SRCDIR"
-            eval "$BUILD_SCRIPT" 2>&1 | tee "logs/${pkg}.log"
+            eval "$BUILD_SCRIPT" 2>&1 | tee -a "$LOG"
             BUILD_STATUS=${PIPESTATUS[0]}
 
             if [ "$BUILD_STATUS" -ne 0 ]; then
-              echo "$pkg|$path|build failed (exit $BUILD_STATUS)" >> failures.txt
+              echo "$pkg|$path|build failed (exit $BUILD_STATUS)" >> "$GITHUB_WORKSPACE/failures.txt"
               echo "=== $pkg FAILED (exit $BUILD_STATUS, see logs/${pkg}.log) ==="
             else
               # Package

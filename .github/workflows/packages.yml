@@ -142,16 +142,19 @@ jobs:
 
             # Make previously-built packages visible to this build: extract each
             # built .pkg.tar.zst into a shared sysroot and point pkg-config /
-            # compiler / linker at it first, then system paths. Without this,
+            # compiler at it first, then system paths. Without this,
             # pixman/libdrm/etc. built earlier are invisible to later packages
             # (foot, wlroots, mesa...) which then fail with
             # "Dependency X not found".
+            #
+            # glibc, linux, linux-headers and busybox are NOT host build
+            # dependencies — they are the base system — so they are excluded
+            # from the sysroot.
             SYSROOT="$GITHUB_WORKSPACE/sysroot"
-            mkdir -p "$SYSROOT/usr/lib/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
-            export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+            mkdir -p "$SYSROOT/usr/lib/pkgconfig" "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
+            export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
             export CPPFLAGS="-I$SYSROOT/usr/include ${CPPFLAGS:-}"
             export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
-            export LD_LIBRARY_PATH="$SYSROOT/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
             RECIPE_FILE="$path/recipe.yml"
             NAME=$(yq eval '.name' "$RECIPE_FILE")
@@ -192,16 +195,19 @@ jobs:
             else
               # Retry download on transient network failures (e.g. dri.freedesktop.org timeouts)
               for attempt in 1 2 3; do
-                if curl -L --connect-timeout 30 --max-time 180 --retry 2 --retry-delay 10 -o "$SOURCE_FILE" "$SOURCE_URL"; then
+                HTTP_CODE=$(curl -L --connect-timeout 30 --max-time 180 --retry 2 --retry-delay 10 \
+                  -o "$SOURCE_FILE" -w "%{http_code}" "$SOURCE_URL" 2>/dev/null)
+                CURL_EXIT=$?
+                if [ "$CURL_EXIT" -eq 0 ] && [ "$HTTP_CODE" = "200" ]; then
                   FETCH_OK=0
                   break
                 fi
                 if [ "$attempt" -eq 3 ]; then
-                  echo "[ERROR] Failed to download $SOURCE_URL after 3 attempts" | tee -a "$LOG"
+                  echo "[ERROR] Failed to download $SOURCE_URL after 3 attempts (last curl exit=$CURL_EXIT HTTP=$HTTP_CODE)" | tee -a "$LOG"
                   FETCH_OK=1
                   break
                 fi
-                echo "[WARN] Download attempt $attempt failed for $pkg, retrying in 10s..." | tee -a "$LOG"
+                echo "[WARN] Download attempt $attempt failed for $pkg (curl exit=$CURL_EXIT HTTP=$HTTP_CODE), retrying in 10s..." | tee -a "$LOG"
                 sleep 10
               done
               # A download failure is a real failure: record and move on.
@@ -252,8 +258,21 @@ jobs:
               tar --zstd -cf "${GITHUB_WORKSPACE}/${PKG_FILE}" .
               # Install into sysroot so later packages find this package's
               # headers, libraries, and pkg-config files.
-              tar --zstd -xf "${GITHUB_WORKSPACE}/${PKG_FILE}" -C "$SYSROOT"
-              # New success definition: package must be >10KB and contain >=1 regular file.
+              #
+              # Skip the base system packages: glibc, linux, linux-headers
+              # and busybox are not host build dependencies.
+              case "$pkg" in
+                glibc|linux|linux-headers|busybox)
+                  ;;
+                *)
+                  tar --zstd -xf "${GITHUB_WORKSPACE}/${PKG_FILE}" -C "$SYSROOT"
+                  # Rewrite pkg-config prefix from /usr to $SYSROOT/usr so
+                  # dependent packages find our built libs first.
+                  for pc in "$SYSROOT"/usr/lib/pkgconfig/*.pc "$SYSROOT"/usr/lib/x86_64-linux-gnu/pkgconfig/*.pc "$SYSROOT"/usr/share/pkgconfig/*.pc; do
+                    [ -e "$pc" ] && sed -i "s|^prefix=/usr|prefix=$SYSROOT/usr|" "$pc"
+                  done
+                  ;;
+              esac
               # A build that "succeeds" but installs nothing (e.g. meson setup failed but the
               # last command exited 0) produces a 91-byte empty tarball — catch it here.
               PKG_SIZE=$(stat -c%s "${GITHUB_WORKSPACE}/${PKG_FILE}" 2>/dev/null || echo 0)

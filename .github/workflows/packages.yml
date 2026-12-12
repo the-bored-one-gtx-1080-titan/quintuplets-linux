@@ -84,9 +84,7 @@ jobs:
             libpng-dev \
             libjpeg-dev \
             libfontconfig-dev \
-            glslang-tools \
-            libclc-15-dev \
-            libglib2.0-dev
+            glslang-tools
 
       - name: Install yq (mikefarah)
         run: |
@@ -157,22 +155,16 @@ jobs:
             # from the sysroot.
             SYSROOT="$GITHUB_WORKSPACE/sysroot"
             mkdir -p "$SYSROOT/usr/include" "$SYSROOT/usr/lib/pkgconfig" "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
-            # Copy system headers and .pc files into sysroot so that
-            # PKG_CONFIG_SYSROOT_DIR works uniformly for system packages
-            # (valgrind, libmount, libxml2, libevdev, libwacom, libpng, etc.)
-            # whose headers/.pc files are not provided by any built package.
-            # Without this, pkg-config maps every /usr path in .pc files to
-            # $SYSROOT/usr where those headers don't exist, causing
-            # "fatal error: <header>: No such file or directory" in later
-            # packages that depend on system -dev libraries.
-            cp -r /usr/include/* "$SYSROOT/usr/include/" 2>/dev/null || true
-            cp /usr/lib/pkgconfig/*.pc "$SYSROOT/usr/lib/pkgconfig/" 2>/dev/null || true
-            cp /usr/lib/x86_64-linux-gnu/pkgconfig/*.pc "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig/" 2>/dev/null || true
-            cp /usr/share/pkgconfig/*.pc "$SYSROOT/usr/share/pkgconfig/" 2>/dev/null || true
-            # Multiarch include dirs (e.g. glib-2.0/include/glibconfig.h) are not
-            # under /usr/include — copy them into sysroot so system packages whose
-            # .pc files reference them compile under PKG_CONFIG_SYSROOT_DIR.
-            cp -r /usr/lib/x86_64-linux-gnu/*/include "$SYSROOT/usr/lib/x86_64-linux-gnu/" 2>/dev/null || true
+            # Point pkg-config at sysroot dirs first (built packages), then system dirs.
+            # No PKG_CONFIG_SYSROOT_DIR: system .pc files keep prefix=/usr (host /usr),
+            # built packages' .pc files get prefix rewritten to $SYSROOT/usr below.
+            export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig"
+            # -isystem (not -I): sysroot headers are treated as system headers, exempt
+            # from -pedantic/-Werror. This prevents glibc GNU extensions (__int128,
+            # _Float32, #include_next, ...) from becoming hard errors in packages like
+            # seatd and foot that compile with -std=c11 -pedantic -Werror.
+            export CPPFLAGS="-isystem $SYSROOT/usr/include ${CPPFLAGS:-}"
+            export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
 
             RECIPE_FILE="$path/recipe.yml"
             NAME=$(yq eval '.name' "$RECIPE_FILE")
@@ -295,8 +287,11 @@ jobs:
                   ;;
                 *)
                   tar --zstd -xf "${GITHUB_WORKSPACE}/${PKG_FILE}" -C "$SYSROOT"
-                  # No prefix rewriting needed: PKG_CONFIG_SYSROOT_DIR maps
-                  # /usr prefixes in .pc files to $SYSROOT/usr automatically.
+                  # Rewrite .pc prefixes so pkg-config finds built packages in
+                  # sysroot (no PKG_CONFIG_SYSROOT_DIR, so prefix=/usr would
+                  # point at host /usr instead). Idempotent: rewriting an
+                  # already-rewritten prefix is a no-op.
+                  find "$SYSROOT" -name "*.pc" -exec sed -i "s|^prefix=/usr$|prefix=$SYSROOT/usr|" {} + 2>/dev/null || true
                   ;;
               esac
               # A build that "succeeds" but installs nothing (e.g. meson setup failed but the

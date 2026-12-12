@@ -82,7 +82,9 @@ jobs:
             libcurl4-openssl-dev \
             libutf8proc-dev \
             libpng-dev \
-            libjpeg-dev
+            libjpeg-dev \
+            libfontconfig-dev \
+            glslang-tools
 
       - name: Install yq (mikefarah)
         run: |
@@ -165,6 +167,10 @@ jobs:
             cp /usr/lib/pkgconfig/*.pc "$SYSROOT/usr/lib/pkgconfig/" 2>/dev/null || true
             cp /usr/lib/x86_64-linux-gnu/pkgconfig/*.pc "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig/" 2>/dev/null || true
             cp /usr/share/pkgconfig/*.pc "$SYSROOT/usr/share/pkgconfig/" 2>/dev/null || true
+            # Multiarch include dirs (e.g. glib-2.0/include/glibconfig.h) are not
+            # under /usr/include — copy them into sysroot so system packages whose
+            # .pc files reference them compile under PKG_CONFIG_SYSROOT_DIR.
+            cp -r /usr/lib/x86_64-linux-gnu/*/include "$SYSROOT/usr/lib/x86_64-linux-gnu/" 2>/dev/null || true
 
             RECIPE_FILE="$path/recipe.yml"
             NAME=$(yq eval '.name' "$RECIPE_FILE")

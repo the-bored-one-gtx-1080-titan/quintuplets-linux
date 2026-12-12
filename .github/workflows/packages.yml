@@ -81,10 +81,7 @@ jobs:
             libcurl4-openssl-dev \
             libutf8proc-dev \
             libpng-dev \
-            libjpeg-dev \
-            libpixman-1-dev \
-            libgtk-3-dev \
-            libdrm-dev
+            libjpeg-dev
 
       - name: Install yq (mikefarah)
         run: |
@@ -142,6 +139,19 @@ jobs:
             fi
 
             echo "=== Building $pkg ($arch) ===" | tee -a "$LOG"
+
+            # Make previously-built packages visible to this build: extract each
+            # built .pkg.tar.zst into a shared sysroot and point pkg-config /
+            # compiler / linker at it first, then system paths. Without this,
+            # pixman/libdrm/etc. built earlier are invisible to later packages
+            # (foot, wlroots, mesa...) which then fail with
+            # "Dependency X not found".
+            SYSROOT="$GITHUB_WORKSPACE/sysroot"
+            mkdir -p "$SYSROOT/usr/lib/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
+            export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+            export CPPFLAGS="-I$SYSROOT/usr/include ${CPPFLAGS:-}"
+            export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
+            export LD_LIBRARY_PATH="$SYSROOT/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
             RECIPE_FILE="$path/recipe.yml"
             NAME=$(yq eval '.name' "$RECIPE_FILE")
@@ -240,6 +250,9 @@ jobs:
               PKG_FILE="$NAME-$VERSION-$arch.pkg.tar.zst"
               cd "$PKGDIR"
               tar --zstd -cf "${GITHUB_WORKSPACE}/${PKG_FILE}" .
+              # Install into sysroot so later packages find this package's
+              # headers, libraries, and pkg-config files.
+              tar --zstd -xf "${GITHUB_WORKSPACE}/${PKG_FILE}" -C "$SYSROOT"
               # New success definition: package must be >10KB and contain >=1 regular file.
               # A build that "succeeds" but installs nothing (e.g. meson setup failed but the
               # last command exited 0) produces a 91-byte empty tarball — catch it here.

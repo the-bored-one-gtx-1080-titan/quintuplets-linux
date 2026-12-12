@@ -11,7 +11,7 @@ OutputDir=../out
 Packages=base-files systemd linux kernel-firmware \
          busybox coreutils util-linux iproute2 \
          wlroots wayland wayland-protocols \
-         foot netsurf \
+         foot \
          quintuplets-themes quintuplets-compositor \
          calamares
 Architecture=$(ARCH)

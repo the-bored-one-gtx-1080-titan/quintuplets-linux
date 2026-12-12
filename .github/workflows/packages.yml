@@ -84,7 +84,9 @@ jobs:
             libpng-dev \
             libjpeg-dev \
             libfontconfig-dev \
-            glslang-tools
+            glslang-tools \
+            libclc-15-dev \
+            libglib2.0-dev
 
       - name: Install yq (mikefarah)
         run: |

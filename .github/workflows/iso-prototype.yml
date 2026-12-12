@@ -2,6 +2,9 @@ name: ISO Prototype
 
 on:
   workflow_dispatch:
+  push:
+    branches: [overnight]
+    paths: ['.github/workflows/iso-prototype.yml']
 
 jobs:
   iso-prototype:

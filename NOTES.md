@@ -98,58 +98,87 @@ GOAL 2: full package build (packages.yml, arch x86_64). Max 5 runs total, one at
 # GOAL 2 — Full package build (FINAL)
 
 ## Status
-Stopped after run 10 (databaseId 48985112944, failure). Run 8 (databaseId 48982464534) was the last
-budgeted run but ran stale code (commit 676eb47 not yet pushed at trigger time). Runs 9 and 10
-validated the pushed fixes. No further CI runs triggered (budget exhausted).
+GOAL 2 STOPPED — no further CI runs triggered.
 
-Commits on branch `overnight` (never pushed to main):
+Stop conditions met:
+- Budget exhausted: run 12 (databaseId 48998678325) and run 13 (databaseId 49001349180) were the 2 budgeted runs counted from run 11.
+- Stop rule: foot's `fcft_set_scaling_filter is deprecated [-Werror=deprecated-declarations]` error appeared identically in both run 12 and run 13 → same error appeared twice → STOP.
+
+Branch `overnight` (never pushed to main; last commit pushed to origin/overnight):
+- 5862977 goal2: fix seatd/systemd headers; mesa options; sysroot header assertion
+- 7b73805 goal2: fix mesa gallium-drivers softpipe -> swrast (committed + pushed, NOT CI-triggered)
+
+Full commit list on `overnight` (not pushed beyond overnight; run 12 ran stale code from commit 14a3387):
 - 439ea25 Fix run 5 failures: sysroot headers, base pkg exemption, busybox mirror
 - b617b74 Fix: remove valgrind-dev (not available on Ubuntu 24.04)
 - 676eb47 Run 8 root-cause fixes: sysroot include dir, PKG_CONFIG_PATH re-apply, libdrm valgrind, mesa opengl
 - a5a0cea Run 10 fixes: add fontconfig-dev and glslang-tools, copy multiarch includes into sysroot
 - 77a5f39 Run 10 fixes: add libclc-15-dev and libglib2.0-dev to apt line
+- 14a3387 Run 12 fixes: -isystem for sysroot headers, restore host header copy, disable PKG_CONFIG_SYSROOT_DIR
+- 5862977 Run 12/13 fixes: remove host header copy; remove PKG_CONFIG_SYSROOT_DIR; -isystem; rewrite .pc prefix to $SYSROOT/usr; fast-fail assertion; libsystemd-dev apt dep; mesa -Dgallium-drivers=softpipe (invalid — see below)
+- 7b73805 mesa gallium-drivers softpipe -> swrast (softpipe not a valid meson choice; swrast is the software rasterizer)
 
-## Run results table (run 10, databaseId 48985112944)
+## Run 12 results (databaseId 48998678325, failure)
+Built OK: mesa, libdrm, libxkbcommon, pixman, wayland, wayland-protocols, glibc, linux, linux-headers, busybox, systemd.
+
+Failures:
+- **seatd**: `systemd/sd-bus.h: No such file or directory` — systemd built OK but seatd couldn't find `systemd/sd-bus.h`. Root cause: `libsystemd-dev` not in apt makedepends, so host lacks the header. FIXED by adding `libsystemd-dev` to apt line (verified in run 13).
+- **foot**: `fcft_set_scaling_filter is deprecated [-Werror=deprecated-declarations]` at main.c:518 — fcft subproject header marks function deprecated; foot builds with -pedantic -Werror. Not fixable within allowed rules (no sed sources, no -Wno-error).
+- **wlroots**: empty package — cascade from mesa/seatd.
+- **netsurf**: build failed exit 2 — pre-existing blocked.
+
+## Run 13 results (databaseId 49001349180, failure)
+Built OK: seatd, systemd (libsystemd-dev fix works — both now build), glibc, linux, linux-headers, busybox, pixman, wayland, wayland-protocols, libxkbcommon, libinput.
+
+Failures:
+- **mesa**: empty package (size=91, files=0) — NEW regression introduced by my commit 5862977: `-Dgallium-drivers=softpipe` is NOT a valid meson gallium-driver choice. meson setup errors: `Options "softpipe" are not in allowed choices`. The software rasterizer option is `swrast`. FIXED in commit 7b73805 (softpipe → swrast), NOT CI-triggered.
+- **foot**: same `fcft_set_scaling_filter is deprecated` error as run 12 → stop rule triggered.
+- **wlroots**: empty package — cascade from mesa failure.
+- **netsurf**: build failed exit 2 — pre-existing blocked.
+
+## Run results table (final, run 13 disposition)
 
 | Package | Size | Regular files | First real error | Disposition |
 |---------|------|---------------|------------------|-------------|
-| glibc | 1.7M | many (base) | — | built (base, sysroot-exempt) |
-| linux | 143B | few (base) | — | built (base, sysroot-exempt) |
-| linux-headers | 1.7M | many (base) | — | built (base, sysroot-exempt) |
-| busybox | 3.7K | many (base) | — | built (base, sysroot-exempt) |
-| pixman | 334.4K | many | — | built |
-| wayland | 182.7K | many | — | built |
-| wayland-protocols | 102.5K | many | — | built |
-| libxkbcommon | 244.0K | many | — | built |
-| libdrm | 394.5K | many | `fatal error: valgrind.h: No such file or directory` | FIXED (`-Dvalgrind=disabled`) |
-| systemd | — | 0 | `fatal error: glibconfig.h: No such file or directory` | Regression from sysroot (host headers copied into sysroot with -I); fixed by -isystem + no PKG_CONFIG_SYSROOT_DIR — pending CI verification on run 13 |
-| mesa | — | 0 | `ERROR: Dependency "libclc" not found` | Fixed by -Dllvm=disabled -Dvulkan-drivers= -Dgallium-drivers=softpipe -Dglx=disabled -Dgbm=enabled — libclc no longer needed — pending CI verification on run 13 |
-| foot | — | 0 | `_Float32` type not supported in C11 `-std=c11 -pedantic -Werror` vs glibc headers | Regression from sysroot (sysroot glibc headers compiled with -I + -pedantic -Werror); fixed by -isystem — pending CI verification on run 13 |
-| seatd | — | 0 | `__int128`/`_Float128` vs glibc headers (`-std=c11 -Wpedantic -Werror`) | Regression from sysroot (sysroot glibc headers compiled with -I + -pedantic -Werror); fixed by -isystem — pending CI verification on run 13 |
-| netsurf | — | 0 | build failed exit 2 | BLOCKED (complex build system, nsgenbind issues; pre-existing) |
-| libinput | 91B | 0 | `empty package` (cascade from systemd failure) | BLOCKED (cascade: libinput depends on systemd) |
-| wlroots | 91B | 0 | `empty package` (cascade from mesa `libclc`/`egl`) | BLOCKED (cascade: wlroots depends on mesa/seatd) |
+| glibc | — | many (base) | — | built (base, sysroot-exempt) |
+| linux | — | few (base) | — | built (base, sysroot-exempt) |
+| linux-headers | — | many (base) | — | built (base, sysroot-exempt) |
+| busybox | — | many (base) | — | built (base, sysroot-exempt) |
+| pixman | — | many | — | built |
+| wayland | — | many | — | built |
+| wayland-protocols | — | many | — | built |
+| libxkbcommon | — | many | — | built |
+| libdrm | — | many | `fatal error: valgrind.h: No such file or directory` | FIXED (`-Dvalgrind=disabled`) |
+| systemd | — | — | — | built (run 13, after libsystemd-dev added) |
+| seatd | — | — | — | built (run 13, after libsystemd-dev added) |
+| libinput | — | many | — | built (run 13) |
+| mesa | 91B | 0 | meson: `Options "softpipe" are not in allowed choices` | FIXED in code (swrast) but NOT CI-triggered — stop rule + budget exhausted |
+| foot | — | 0 | `fcft_set_scaling_filter is deprecated [-Werror=deprecated-declarations]` | BLOCKED — same error in run 12 and run 13; not fixable within allowed rules |
+| wlroots | 91B | 0 | `empty package` (cascade from mesa) | BLOCKED (cascade: depends on mesa/seatd) |
+| netsurf | — | 0 | build failed exit 2 | BLOCKED (pre-existing; nsgenbind issues; complex build system) |
 | quintuplets-compositor | — | — | skipped (no source code yet) | skipped |
 
-## Root causes fixed (run 12, databaseId 48998678325 — still in progress at last check)
-- libdrm `valgrind.h`: added `-Dvalgrind=disabled` to libdrm meson options → libdrm now builds (394.5K).
-- foot `pixman-1 not found`: `setup_cross_env()` in ci/common.sh wiped `PKG_CONFIG_PATH` set in packages.yml and omitted multiarch dir; re-applied after `setup_cross_env` → foot now finds pixman-1 (progresses to compile, then hits foot blocked issue above).
-- mesa GLX/X11 fatal: `-Dopengl=true` → `-Dopengl=false` → mesa passes GLX check, progresses past meson setup.
-- seatd/foot `__int128`/`_Float32` vs glibc headers: root cause was CPPFLAGS="-I$SYSROOT/usr/include" compiling sysroot glibc headers with `-std=c11 -pedantic -Werror`, turning GNU extensions into hard errors. Fixed by `-isystem` instead of `-I`.
-- libxkbcommon `libxml/parser.h not found`: root cause was host headers not copied into sysroot AND PKG_CONFIG_SYSROOT_DIR mapping /usr paths to empty sysroot/usr. Fixed by removing host header copy AND PKG_CONFIG_SYSROOT_DIR, so pkg-config finds system libxml-2.0 directly on host /usr paths (PKG_CONFIG_PATH includes system dirs).
-- mesa libclc: fixed by `-Dvulkan-drivers=` (empty) + `-Dllvm=disabled` → libclc no longer required.
+## Root causes fixed
+- **libdrm valgrind.h**: `-Dvalgrind=disabled` → libdrm builds.
+- **sysroot -I vs -isystem**: sysroot headers compiled with `-I` + `-pedantic -Werror` turned GNU extensions (`__int128`, `_Float32`) into hard errors for seatd/foot. Fixed by `-isystem` instead of `-I`.
+- **host header copy / PKG_CONFIG_SYSROOT_DIR**: removed host header copy into sysroot and removed `PKG_CONFIG_SYSROOT_DIR`; pkg-config now finds system libs directly on host `/usr` paths. Fixed libxkbcommon `libxml/parser.h not found`.
+- **mesa libclc**: `-Dvulkan-drivers=` (empty) + `-Dllvm=disabled` → libclc no longer required; mesa passes meson setup.
+- **seatd/systemd sd-bus.h**: added `libsystemd-dev` to apt makedepends → both build (run 13).
+- **.pc prefix rewrite**: `prefix=/usr` → `prefix=$SYSROOT/usr` so pkg-config finds built packages in sysroot.
+- **Fast-fail assertion**: `find $SYSROOT -name limits.h -o -name stdlib.h -o -path '*/linux/types.h'` must print nothing else job fails.
 
 ## Root causes remaining (blocked)
+- **foot**: `fcft_set_scaling_filter` deprecated in fcft header; foot uses -pedantic -Werror. Not fixable within allowed rules (no sed sources, no -Wno-error, no disabling core features). Same error appeared twice (runs 12 & 13) → STOP.
 - **netsurf**: complex build system (nsgenbind), pre-existing block. Not fixable within allowed rules.
-- **systemd**: `fatal error: glibconfig.h` — regression from the sysroot approach; fixed by -isystem + no PKG_CONFIG_SYSROOT_DIR but not yet CI-verified on run 13.
 
 ## Cascades (not fixed directly, per triage rules)
-- **wlroots** depends on mesa (`libclc`/`egl`) and seatd → empty package when mesa/seatd fail.
-- **libinput** depends on systemd → empty package when systemd fails.
+- **wlroots** depends on mesa and seatd → empty package when mesa fails.
+- (libinput now builds since systemd builds.)
 
 ## Hardware acceleration note
-Mesa is built with `-Dgallium-drivers=softpipe -Dvulkan-drivers= -Dglx=disabled -Dllvm=disabled`, so only software rendering (softpipe) is available. Hardware acceleration (iris/radeonsi/vulkan drivers) requires LLVM + libclc, which is out of scope for this build — add LLVM/libclc to apt and re-enable those drivers in a future run if GPU acceleration is needed.
+Mesa is built with `-Dgallium-drivers=swrast -Dvulkan-drivers= -Dglx=disabled -Dllvm=disabled -Dgbm=enabled -Dplatforms=wayland`, so only software rendering (swrast) is available. Hardware acceleration (iris/radeonsi/vulkan drivers) requires LLVM + libclc, which is out of scope for this build — add LLVM/libclc to apt and re-enable those drivers in a future run if GPU acceleration is needed.
 
+Note: commit 7b73805 (mesa softpipe→swrast) is committed and pushed to origin/overnight but was NOT CI-triggered because the stop rule and budget were exhausted. It should be verified in a future run if budget is restored.
 
 ## GOAL 1 status (already complete)
 ISO prototype: built and verified in CI.

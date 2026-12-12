@@ -120,7 +120,7 @@ jobs:
 
       - name: Boot ISO in QEMU (serial debug entry, default)
         run: |
-          timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso -nographic -serial stdio -m 1024 -no-reboot 2>&1 | tee serial.log || true
+          timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso -nographic -m 1024 -no-reboot 2>&1 | tee serial.log || true
 
       - name: Check boot marker
         run: |

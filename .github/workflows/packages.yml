@@ -14,7 +14,7 @@ jobs:
   build-packages:
     name: Build All Packages
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -119,10 +119,23 @@ jobs:
         run: |
           source ci/common.sh
           export CCACHE_DIR=~/.ccache
+          set +e   # continue past individual package failures
+
+          : > failures.txt
+          : > skipped.txt
+          mkdir -p logs
 
           while IFS='|' read -r pkg path arch; do
             [ -z "$pkg" ] && continue
-            echo "=== Building $pkg ($arch) ==="
+
+            # Skip quintuplets-compositor: no source code yet
+            if [ "$pkg" = "quintuplets-compositor" ]; then
+              echo "$pkg: SKIPPED (no source code yet)" | tee -a "logs/${pkg}.log"
+              echo "$pkg|skipped|no source code yet" >> skipped.txt
+              continue
+            fi
+
+            echo "=== Building $pkg ($arch) ===" | tee -a "logs/${pkg}.log"
 
             RECIPE_FILE="$path/recipe.yml"
             NAME=$(yq eval '.name' "$RECIPE_FILE")
@@ -141,6 +154,7 @@ jobs:
 
             # Fetch and verify source
             SOURCE_FILE="$SRCDIR/source"
+            FETCH_OK=1
             if [[ "$SOURCE_URL" == file://* ]]; then
               LOCAL_PATH="${SOURCE_URL#file://}"
               # Resolve local source relative to the workspace checkout if the
@@ -150,30 +164,39 @@ jobs:
               fi
               if [ -d "$LOCAL_PATH" ]; then
                 cp -r "$LOCAL_PATH/." "$SRCDIR/"
-                echo "[INFO] Copied local source directory for $pkg"
+                echo "[INFO] Copied local source directory for $pkg" | tee -a "logs/${pkg}.log"
               elif [ -e "$LOCAL_PATH" ]; then
                 cp "$LOCAL_PATH" "$SOURCE_FILE"
               else
-                echo "[ERROR] Local source not found: $SOURCE_URL" >&2
-                exit 1
+                echo "[ERROR] Local source not found: $SOURCE_URL" >&2 | tee -a "logs/${pkg}.log"
+                echo "$pkg|$path|local source not found" >> failures.txt
+                rm -rf "$BUILD_DIR"
+                continue
               fi
             else
               # Retry download on transient network failures (e.g. dri.freedesktop.org timeouts)
               for attempt in 1 2 3; do
                 if curl -L --connect-timeout 30 --max-time 180 --retry 2 --retry-delay 10 -o "$SOURCE_FILE" "$SOURCE_URL"; then
+                  FETCH_OK=0
                   break
                 fi
                 if [ "$attempt" -eq 3 ]; then
-                  echo "[ERROR] Failed to download $SOURCE_URL after 3 attempts" >&2
-                  exit 1
+                  echo "[ERROR] Failed to download $SOURCE_URL after 3 attempts" >&2 | tee -a "logs/${pkg}.log"
+                  FETCH_OK=1
+                  break
                 fi
-                echo "[WARN] Download attempt $attempt failed for $pkg, retrying in 10s..."
+                echo "[WARN] Download attempt $attempt failed for $pkg, retrying in 10s..." | tee -a "logs/${pkg}.log"
                 sleep 10
               done
-              if [ "$SOURCE_SHA256" != "local-source" ] && [ -n "$SOURCE_SHA256" ]; then
-                echo "$SOURCE_SHA256  $SOURCE_FILE" | sha256sum -c -
+              if [ "$FETCH_OK" -eq 0 ] && [ "$SOURCE_SHA256" != "local-source" ] && [ -n "$SOURCE_SHA256" ]; then
+                if ! echo "$SOURCE_SHA256  $SOURCE_FILE" | sha256sum -c -; then
+                  echo "[ERROR] sha256 mismatch for $pkg" | tee -a "logs/${pkg}.log"
+                  echo "$pkg|$path|sha256 mismatch" >> failures.txt
+                  rm -rf "$BUILD_DIR"
+                  continue
+                fi
               else
-                echo "[INFO] Skipping sha256 check for local source: $pkg"
+                echo "[INFO] Skipping sha256 check for local source: $pkg" | tee -a "logs/${pkg}.log"
               fi
             fi
 
@@ -191,27 +214,70 @@ jobs:
               esac
             fi
 
-            # Run build
+            # Run build (continue on error)
             cd "$SRCDIR"
-            eval "$BUILD_SCRIPT"
+            eval "$BUILD_SCRIPT" 2>&1 | tee "logs/${pkg}.log"
+            BUILD_STATUS=${PIPESTATUS[0]}
 
-            # Package
-            PKG_FILE="$NAME-$VERSION-$arch.pkg.tar.zst"
-            cd "$PKGDIR"
-            tar --zstd -cf "${GITHUB_WORKSPACE}/${PKG_FILE}" .
-
-            echo "=== Built $PKG_FILE ==="
+            if [ "$BUILD_STATUS" -ne 0 ]; then
+              echo "$pkg|$path|build failed (exit $BUILD_STATUS)" >> failures.txt
+              echo "=== $pkg FAILED (exit $BUILD_STATUS, see logs/${pkg}.log) ==="
+            else
+              # Package
+              PKG_FILE="$NAME-$VERSION-$arch.pkg.tar.zst"
+              cd "$PKGDIR"
+              tar --zstd -cf "${GITHUB_WORKSPACE}/${PKG_FILE}" .
+              echo "=== Built $PKG_FILE ==="
+            fi
 
             # Cleanup (return to workspace so relative recipe paths resolve)
             cd "$GITHUB_WORKSPACE"
             rm -rf "$BUILD_DIR"
           done < ci/build-order.txt
 
+          # Summary
+          echo ""
+          echo "=== BUILD SUMMARY ==="
+          if [ -s failures.txt ]; then
+            echo "Failed packages:"
+            column -s'|' -t failures.txt 2>/dev/null || cat failures.txt
+          else
+            echo "All packages built successfully."
+          fi
+          if [ -s skipped.txt ]; then
+            echo "Skipped packages:"
+            column -s'|' -t skipped.txt 2>/dev/null || cat skipped.txt
+          fi
+
+          if [ -s failures.txt ]; then
+            exit 1
+          fi
+
       - name: Upload all package artifacts
+        if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: all-packages
           path: "*.pkg.tar.zst"
+          retention-days: 30
+
+      - name: Upload build logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: logs/
+          retention-days: 30
+
+      - name: Upload failures list
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: failures-list
+          path: failures.txt
           retention-days: 30
 
   publish-packages:

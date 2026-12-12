@@ -62,10 +62,34 @@ Do NOT touch the compositor, mesa, wlroots, calamares, mkosi or the 16 other pac
 
 | # | databaseId | workflow | conclusion | error summary |
 |---|------------|----------|------------|---------------|
+| 1 | 48963828923 | ISO Prototype | failure | ModuleNotFoundError: No module named 'PIL' |
+| 2 | 48963947507 | ISO Prototype | failure | qemu-system-x86_64: No such file or directory |
+| 3 | 48964100541 | ISO Prototype | failure | -serial stdio conflicts with -nographic; QEMU exited before boot |
+| 4 | 48964220840 | ISO Prototype | failure | QUINTUPLETS_BOOT_OK not in serial.log (init omitted the echo) |
+| 5 | 48964537331 | ISO Prototype | success | n/a |
+
+## Goal achieved ✅
+
+ISO prototype boots in QEMU, verified in CI.
+- ISO build run 48964537331: success (quintuplets-x86_64.iso + serial.log uploaded)
+- QEMU -cdrom boot found QUINTUPLETS_BOOT_OK; busybox shell started
 
 ## Changes
 
 - Created .github/workflows/iso-prototype.yml (BIOS+UEFI ISO via grub-mkrescue, themed GRUB menu, busybox-static initramfs, QEMU -cdrom boot test)
+- Fixed PIL dependency (python3-pil), QEMU dependency (qemu-system-x86), removed conflicting -serial stdio, added QUINTUPLETS_BOOT_OK echo to /init
 
 ## Next
-Trigger run 1: changed the workflow trigger to `workflow_dispatch` + `push` on branch `overnight` scoped to `.github/workflows/iso-prototype.yml`. Committing and pushing this file starts run 1. Then get the databaseId with `gh run list --workflow iso-prototype.yml --branch overnight --limit 1 --json databaseId,status` and watch with `gh run watch <databaseId> --exit-status`. To start a later run, edit the workflow file (e.g. a comment bump "# run N"), commit, push to overnight.
+
+GOAL 2 is unblocked: packages.yml already exists on main, so
+`gh workflow run packages.yml --ref overnight` runs the overnight
+version of that file. Per the user's plan:
+
+GOAL 2: full package build (packages.yml, arch x86_64). Max 5 runs total, one at a time.
+  - build each package with continue-on-error (record failures in failures.txt, fail job at end),
+    tee each package's output to logs/<name>.log, upload logs/ as artifact with if: always()
+  - skip quintuplets-compositor (no source code yet), list as "skipped" in summary
+  - timeout-minutes: 90
+  - Fix failures one package at a time in build order; fixes through recipe only (makedepends, configure/meson options, version bumps). NO sed patching, NO stub functions, NO -w/-Wno-error. Max 2 fix attempts per package, then mark "blocked".
+  - Stop when budget used or everything green/blocked. Final NOTES.md summary.
+

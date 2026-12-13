@@ -229,6 +229,8 @@ A prototype ISO that boots in QEMU to a Wayland session (tinywl as temporary sta
 | 5 | 49164359198 | Build One Package | success | tinywl-0.1-x86_64.pkg.tar.zst built via pkg-config + rpath-link (no hand-listed -l flags) |
 | 6 | 49169533165 | ISO Wayland Prototype | failure | tinywl: error while loading shared libraries: libevdev.so.2: cannot open shared object file (false positive — boot marker grep matched init log line) |
 | 7 | 49170328296 | ISO Wayland Prototype | failure | seatd: not found / tinywl: not found — temp extraction dirs deleted before ldd loop, so no loader/libs copied into initramfs/lib/; also mount proc/sys failed (empty dirs deleted). Fix: ldd on initramfs/bin/ binaries; re-create /proc,/sys,/dev after empty-dir cleanup. |
+| 8 | 49170954041 | ISO Wayland Prototype | failure | seatd starts OK; tinywl: error while loading shared libraries: libudev.so.1: cannot open shared object file — libudev1 not installed on CI. Fix: add libudev1 to apt deps. |
+| 9 | — | ISO Wayland Prototype | pending | Add libudev1 to CI apt deps (tinywl needs libudev.so.1). Trigger: push ci/iso.target. |
 
 ## Next
 1. Trigger iso-wayland.yml (push ci/iso.target to overnight) → watch run.

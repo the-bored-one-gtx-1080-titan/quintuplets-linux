@@ -220,10 +220,17 @@ A prototype ISO that boots in QEMU to a Wayland session (tinywl as temporary sta
 
 | # | databaseId | workflow | conclusion | error summary |
 |---|------------|----------|------------|---------------|
+| 1 | 49140754821 | Build Packages | failure | tinywl: tinywl.c source path wrong; netsurf pre-existing blocked |
+| 2 | 49142935777 | Build Packages | failure | tinywl: PKGDIR/usr/bin missing; netsurf pre-existing blocked |
+| 3 | 49144958921 | Build Packages | failure | tinywl: link failed on wlroots transitive deps (libinput/libseat/libEGL/libGLESv2); netsurf pre-existing blocked |
+| 4 | 49148416706 | Build Packages | failure | tinywl: link failed on libglapi.so.0; netsurf pre-existing blocked. All 4 GOAL 3 runs used. |
 
-## Next
-1. Commit & push to origin/overnight.
-2. `gh workflow run packages.yml --ref overnight --input arch=x86_64` → watch run.
-3. `gh workflow run iso-wayland.yml --ref overnight` → watch run.
-4. Confirm serial.log shows tinywl/wlroots output; upload ISO + logs.
+## STOP — GOAL 3 budget exhausted
+
+All 4 allowed GOAL 3 runs were consumed on `packages.yml` fixing tinywl build errors (each run fixed a different error: source path → PKGDIR dir → transitive link deps → libglapi). `iso-wayland.yml` was never triggered.
+
+tinywl now links cleanly locally (last committed fix `7544ccf` adds `-lglapi`) but was never verified in CI — run 4 failed before reaching tinywl successfully.
+
+Recommended next step: trigger `iso-wayland.yml` (`gh workflow run iso-wayland.yml --ref overnight`) once tinywl is CI-verified; note this would be a 5th run beyond the GOAL 3 budget.
+
 

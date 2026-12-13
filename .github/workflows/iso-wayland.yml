@@ -130,9 +130,11 @@ jobs:
 
           # Copy all runtime libraries that ldd resolves on the CI machine for each binary.
           # This catches every dependency (loader, libc, libm, libudev, libevdev, etc.) in
-          # one pass instead of maintaining a fragile hardcoded list.
-          for b in "$tinywl_bin" "$seatd_bin" "$foot_bin"; do
-            [ -n "$b" ] || continue
+          # one pass instead of maintaining a fragile hardcoded list. ldd is run on the
+          # binaries already copied into initramfs/bin/ (not the temp extraction dirs,
+          # which are deleted before this loop runs).
+          for b in initramfs/bin/seatd initramfs/bin/tinywl initramfs/bin/foot; do
+            [ -x "$b" ] || continue
             ldd "$b" >/dev/null 2>&1 || continue
             ldd "$b" 2>/dev/null | grep -oE '/[^ )]+' | while read -r so; do
               case "$so" in
@@ -149,6 +151,10 @@ jobs:
           find initramfs -name '*.h' -delete 2>/dev/null || true
           find initramfs -name '*.pc' -delete 2>/dev/null || true
           find initramfs -type d -empty -delete 2>/dev/null || true
+          # Re-create mount points that the empty-dir cleanup removed (they are
+          # needed by /init: mount -t proc proc /proc, mount -t sysfs sys /sys,
+          # mount -t devtmpfs devtmpfs /dev).
+          mkdir -p initramfs/proc initramfs/sys initramfs/dev
 
           (cd initramfs && find . | cpio -o -H newc 2>/dev/null | gzip > ../boot/initrd.gz)
           ls -la boot/initrd.gz

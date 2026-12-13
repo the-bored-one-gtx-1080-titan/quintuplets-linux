@@ -18,6 +18,7 @@ source:
 # the wlroots source tree. Compiled here as a temporary stand-in compositor,
 # linked against our sysroot-built wlroots.
 build: |
+  mkdir -p $PKGDIR/usr/bin
   # Generate xdg-shell protocol header required by tinywl.c
   WAYLAND_PROTOCOLS=$(pkg-config --variable=pkgdatadir wayland-protocols)
   WAYLAND_SCANNER=$(pkg-config --variable=wayland_scanner wayland-scanner)

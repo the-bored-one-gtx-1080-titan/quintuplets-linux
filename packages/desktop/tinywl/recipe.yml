@@ -19,6 +19,7 @@ source:
 # linked against our sysroot-built wlroots.
 build: |
   mkdir -p $PKGDIR/usr/bin
+
   # Generate xdg-shell protocol header required by tinywl.c
   WAYLAND_PROTOCOLS=$(pkg-config --variable=pkgdatadir wayland-protocols)
   WAYLAND_SCANNER=$(pkg-config --variable=wayland_scanner wayland-scanner)
@@ -26,7 +27,15 @@ build: |
     "$WAYLAND_PROTOCOLS/stable/xdg-shell/xdg-shell.xml" \
     xdg-shell-protocol.h
 
+  # Link tinywl against sysroot-built wlroots and its runtime dependencies.
+  # Shared objects of built packages live under $SYSROOT/usr/lib/<multiarch>.
+  # pkg-config resolves wlroots/wayland/xkbcommon/pixman from sysroot; the
+  # explicit -l flags pull wlroots' transitive deps (libinput, libseat,
+  # libEGL, libGLESv2, libudev, libdrm, libwayland-cursor) which pkg-config
+  # does not transitively link under modern --no-copy-dt-needed-entries.
+  SYSROOT_LIB="$SYSROOT/usr/lib/x86_64-linux-gnu"
   gcc -o $PKGDIR/usr/bin/tinywl $SRCDIR/tinywl/tinywl.c \
     -I. -DWLR_USE_UNSTABLE \
+    -L"$SYSROOT_LIB" \
     $(pkg-config --cflags --libs wlroots wayland-server wayland-client xkbcommon pixman-1) \
-    -lm
+    -linput -lseat -lEGL -lGLESv2 -lwayland-cursor -ludev -ldrm -lm

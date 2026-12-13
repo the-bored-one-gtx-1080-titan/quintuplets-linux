@@ -124,7 +124,7 @@ jobs:
             [ -n "$PKG" ] || { echo "[WARN] package not found: $pkg"; continue; }
             ex=$(mktemp -d)
             tar --zstd -xf "$PKG" -C "$ex"
-            find "$ex" -name '*.so*' -exec cp -a {} initramfs/usr/lib/ \; 2>/dev/null || true
+            find "$ex" -name '*.so*' -exec cp -L -a {} initramfs/usr/lib/ \; 2>/dev/null || true
             rm -rf "$ex"
           done
 
@@ -139,8 +139,8 @@ jobs:
             so=$(find /lib /lib64 /usr/lib /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu \
               -name "$lib" 2>/dev/null | head -1)
             [ -n "$so" ] || { echo "[WARN] CI lib not found: $lib"; continue; }
-            cp -a "$so" initramfs/lib/ 2>/dev/null || true
-            cp -a "$so" initramfs/lib64/ 2>/dev/null || true
+            cp -L -a "$so" initramfs/lib/ 2>/dev/null || true
+            cp -L -a "$so" initramfs/lib64/ 2>/dev/null || true
             echo "[initramfs] copied $lib from $so"
           done
 

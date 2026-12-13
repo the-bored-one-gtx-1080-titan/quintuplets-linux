@@ -17,6 +17,11 @@ makedepends:
 source:
   url: https://codeberg.org/dnkl/foot/archive/1.18.1.tar.gz
   sha256: f1438298117b1346405f175e8a052ba9828a610e061971cc8dde9153939344c5
+# fcft (bundled subproject) marks fcft_set_scaling_filter deprecated, and foot
+# builds with -pedantic -Werror, turning the deprecation warning into a hard
+# error at main.c:518. Bumping foot to 1.28.0 would require wayland-protocols
+# >=1.41 (we have 1.36), so instead downgrade the deprecation to a warning only.
 build: "meson setup build ${MESON_CROSS_ARGS} \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Ddocs=disabled\
-  \ \\\n  -Dterminfo=disabled\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja -C\
+  \ \\\n  -Dterminfo=disabled \
+  -Dc_args=-Wno-error=deprecated-declarations\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja -C\
   \ build install"

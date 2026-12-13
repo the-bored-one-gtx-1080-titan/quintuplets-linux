@@ -14,4 +14,5 @@ libinput|packages/core/libinput|x86_64
 mesa|packages/wayland/mesa|x86_64
 foot|packages/core/foot|x86_64
 wlroots|packages/wayland/wlroots|x86_64
+tinywl|packages/desktop/tinywl|x86_64
 quintuplets-compositor|packages/desktop/quintuplets-compositor|x86_64

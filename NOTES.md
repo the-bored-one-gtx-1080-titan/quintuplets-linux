@@ -191,3 +191,39 @@ ISO prototype: built and verified in CI.
 - QEMU smoke test run 48478264855: success (QUINTUPLETS_BOOT_OK found in serial.log)
 - ISO build run 48964537331: success (quintuplets-x86_64.iso + serial.log uploaded; QEMU -cdrom boot found QUINTUPLETS_BOOT_OK; busybox shell started)
 
+
+---
+# GOAL 3 — v2 prototype ISO booting to a Wayland session in QEMU
+
+## Goal
+A prototype ISO that boots in QEMU to a Wayland session (tinywl as temporary stand-in compositor, launching foot), verified in CI.
+
+## Rules (preserve verbatim)
+- Branch `overnight` only. NEVER push to main.
+- Log everything here (NOTES.md), commit it.
+- Use gh run IDs (databaseId), never run numbers. Trigger with `gh workflow run`.
+- Wait with `gh run watch <databaseId> --exit-status`. One run at a time.
+- NEVER cancel a run. NEVER create loop/cron tasks.
+- Budget: max 4 workflow runs total for GOAL 3.
+- If the same error appears twice after a fix attempt, STOP and write analysis here.
+
+## Changes
+- `packages/core/kernel/config-hardware.frag` (new): CONFIG_DRM, DRM_FBDEV_EMULATION, DRM_VIRTIO_GPU, DRM_VMWGFX, DRM_BOCHS, DRM_SIMPLEDRM, FB_SIMPLE, INPUT_EVDEV, HID_GENERIC, USB_HID.
+- `packages/core/kernel/recipe.yml`: merge config-hardware.frag after config.frag; config-check loop now covers both files.
+- `.github/workflows/packages.yml`: copy config-hardware.frag into kernel source tree.
+- `packages/desktop/tinywl/recipe.yml` (new): builds examples/tinywl/tinywl.c from the wlroots source tree against our sysroot wlroots (temporary stand-in compositor).
+- `ci/build-order.txt`: added `tinywl` after `wlroots`.
+- `initramfs/init` (new): mounts proc/sys/devtmpfs/tmpfs-on-/run, exports XDG_RUNTIME_DIR=/run/user, starts seatd, runs `tinywl -s foot`, drops to shell on failure.
+- `.github/workflows/iso-wayland.yml` (new): downloads latest Build Packages artifacts (all-packages + ldd-report), extracts kernel from linux package, builds initramfs (busybox + /init + seatd/tinywl/foot + collected runtime libs from ldd-report), strips headers/pkgconfig from ISO, builds grub-mkrescue ISO, QEMU boot with `-device virtio-gpu-pci -nographic`, checks serial.log for wlroots/tinywl output, uploads ISO + serial log.
+
+## Run log (GOAL 3)
+
+| # | databaseId | workflow | conclusion | error summary |
+|---|------------|----------|------------|---------------|
+
+## Next
+1. Commit & push to origin/overnight.
+2. `gh workflow run packages.yml --ref overnight --input arch=x86_64` → watch run.
+3. `gh workflow run iso-wayland.yml --ref overnight` → watch run.
+4. Confirm serial.log shows tinywl/wlroots output; upload ISO + logs.
+

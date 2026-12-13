@@ -1,0 +1,22 @@
+name: tinywl
+version: 0.1
+arch:
+- x86_64
+depends:
+- glibc
+- wlroots
+- wayland
+makedepends:
+- gcc
+- pkg-config
+source:
+  url: https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/0.17.4/downloads/wlroots-0.17.4.tar.gz
+  sha256: d3190d19d03446955e68a92c77d4c74af78384b0db39a85a0b1582adc80f36d1
+# tinywl is the wlroots example compositor (examples/tinywl/tinywl.c). It ships
+# inside the wlroots source tree and is compiled here as a temporary stand-in
+# compositor, linked against our sysroot-built wlroots.
+build: |
+  mkdir -p $PKGDIR/usr/bin
+  gcc -o $PKGDIR/usr/bin/tinywl $SRCDIR/examples/tinywl/tinywl.c \
+    $(pkg-config --cflags --libs wlroots wayland-client pixman-1) \
+    -lm

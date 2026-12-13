@@ -227,6 +227,8 @@ A prototype ISO that boots in QEMU to a Wayland session (tinywl as temporary sta
 | 3 | 49144958921 | Build Packages | failure | tinywl: link failed on wlroots transitive deps; netsurf pre-existing blocked |
 | 4 | 49148416706 | Build Packages | failure | tinywl: link failed on libglapi.so.0; netsurf pre-existing blocked |
 | 5 | 49164359198 | Build One Package | success | tinywl-0.1-x86_64.pkg.tar.zst built via pkg-config + rpath-link (no hand-listed -l flags) |
+| 6 | 49169533165 | ISO Wayland Prototype | failure | tinywl: error while loading shared libraries: libevdev.so.2: cannot open shared object file (false positive — boot marker grep matched init log line) |
+| 7 | — | ISO Wayland Prototype | pending | Fix: add libevdev2 apt dep + dynamic ldd-based lib copy + fixed boot marker (exclude init log lines). Trigger: push ci/iso.target. |
 
 ## Next
 1. Trigger iso-wayland.yml (push ci/iso.target to overnight) → watch run.

@@ -23,7 +23,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools \
-            busybox-static qemu-system-x86 libdisplay-info1 libmtdev1
+            busybox-static qemu-system-x86 libdisplay-info1 libmtdev1 libevdev2
 
       - name: Find latest successful Build One Package run for tinywl
         id: tinywl-run
@@ -128,20 +128,21 @@ jobs:
             rm -rf "$ex"
           done
 
-          # Copy the dynamic loader and libc/libm that ldd resolved on the CI
-          # machine (the ones the binaries were linked against), NOT the
-          # repo's source-built glibc.
+          # Copy all runtime libraries that ldd resolves on the CI machine for each binary.
+          # This catches every dependency (loader, libc, libm, libudev, libevdev, etc.) in
+          # one pass instead of maintaining a fragile hardcoded list.
           for b in "$tinywl_bin" "$seatd_bin" "$foot_bin"; do
             [ -n "$b" ] || continue
             ldd "$b" >/dev/null 2>&1 || continue
-          done
-          for lib in ld-linux-x86-64.so.2 libc.so.6 libm.so.6 libudev.so.1 libcap.so.2 libdisplay-info.so.1 libexpat.so.1 libffi.so.8 libsystemd.so.0 libmtdev.so.1; do
-            so=$(find /lib /lib64 /usr/lib /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu \
-              -name "$lib" 2>/dev/null | head -1)
-            [ -n "$so" ] || { echo "[WARN] CI lib not found: $lib"; continue; }
-            cp -a -L "$so" initramfs/lib/ 2>/dev/null || true
-            cp -a -L "$so" initramfs/lib64/ 2>/dev/null || true
-            echo "[initramfs] copied $lib from $so"
+            ldd "$b" 2>/dev/null | grep -oE '/[^ )]+' | while read -r so; do
+              case "$so" in
+                *.so*)
+                  cp -a -L "$so" initramfs/lib/ 2>/dev/null || true
+                  cp -a -L "$so" initramfs/lib64/ 2>/dev/null || true
+                  echo "[initramfs] copied $(basename "$so") from $so"
+                  ;;
+              esac
+            done
           done
 
           # Safety belt: ensure no headers or pkgconfig files ship in the ISO.
@@ -188,7 +189,9 @@ jobs:
 
       - name: Check boot marker (compositor output in serial.log)
         run: |
-          if grep -Ei "wlroots|tinywl|backend started" serial.log; then
+          # Look for actual wlroots/compositor output, excluding init script
+          # log lines (which also mention "tinywl" but are not compositor output).
+          if grep -Ei "wlroots|drm backend|creating output" serial.log | grep -v "^\[init\]"; then
             echo "WAYLAND BOOT TEST PASSED"
             exit 0
           else

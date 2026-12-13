@@ -7,6 +7,11 @@ on:
         description: 'Package name to build (must match an entry in ci/build-order.txt)'
         required: true
         type: string
+  push:
+    branches: [overnight]
+    paths:
+      - 'ci/build-one.target'
+      - '.github/workflows/build-one.yml'
 
 jobs:
   build-one:
@@ -48,28 +53,35 @@ jobs:
           wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.2/yq_linux_amd64
           chmod +x /usr/local/bin/yq
 
-      - name: Get latest Build Packages run
-        id: get-run
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Determine package to build
         run: |
-          # Prefer a fully successful run; fall back to the latest run because
-          # artifacts are uploaded with if: always() even when the run concludes
-          # failure (e.g. due to the pre-existing blocked netsurf package).
-          RUN_ID=$(gh run list --workflow "Build Packages" --status success --limit 1 \
-            --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
-          if [ -z "$RUN_ID" ]; then
-            RUN_ID=$(gh run list --workflow "Build Packages" --limit 1 \
-              --json databaseId -q '.[0].databaseId')
+          PACKAGE="${{ inputs.package }}"
+          if [ -z "$PACKAGE" ]; then
+            PACKAGE=$(tr -d '[:space:]' < ci/build-one.target)
           fi
-          echo "run_id=$RUN_ID" >> $GITHUB_OUTPUT
-          echo "Using packages run: $RUN_ID"
+          echo "PACKAGE=$PACKAGE" >> $GITHUB_ENV
+          echo "Building package: $PACKAGE"
 
-      - name: Download all packages
+      - name: Validate package
+        run: |
+          if [ -z "$PACKAGE" ]; then
+            echo "ERROR: PACKAGE is empty (no inputs.package and ci/build-one.target is empty)" >&2
+            exit 1
+          fi
+          shopt -s nullglob
+          recipes=(packages/*/${PACKAGE}/recipe.yml)
+          if [ ${#recipes[@]} -eq 0 ]; then
+            echo "ERROR: recipe not found: packages/*/${PACKAGE}/recipe.yml" >&2
+            exit 1
+          fi
+          echo "RECIPE_FILE=${recipes[0]}" >> $GITHUB_ENV
+          echo "Recipe: ${recipes[0]}"
+
+      - name: Download all packages from run 49125307189
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "${{ steps.get-run.outputs.run_id }}" --name all-packages --dir /tmp/packages
+          gh run download 49125307189 --name all-packages --dir /tmp/packages
           ls -la /tmp/packages/
 
       - name: Setup sysroot from built packages
@@ -104,27 +116,11 @@ jobs:
           source ci/common.sh
           set +e
 
-          PACKAGE="${{ github.event.inputs.package }}"
+          PACKAGE="$PACKAGE"
+          RECIPE_FILE="$RECIPE_FILE"
           SYSROOT="$GITHUB_WORKSPACE/sysroot"
           LOG="$GITHUB_WORKSPACE/build-one.log"
           : > "$LOG"
-
-          # Locate recipe in build order
-          RECIPE_FILE=""
-          while IFS='|' read -r pkg path arch; do
-            [ -z "$pkg" ] && continue
-            if [ "$pkg" = "$PACKAGE" ]; then
-              RECIPE_FILE="$path/recipe.yml"
-              break
-            fi
-          done < ci/build-order.txt
-
-          if [ -z "$RECIPE_FILE" ]; then
-            echo "Package $PACKAGE not found in ci/build-order.txt" | tee -a "$LOG"
-            echo "pkg_file=" >> $GITHUB_OUTPUT
-            echo "build_status=1" >> $GITHUB_OUTPUT
-            exit 0
-          fi
 
           RECIPE_DIR=$(dirname "$RECIPE_FILE")
           NAME=$(yq eval '.name' "$RECIPE_FILE")
@@ -212,7 +208,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: build-one-pkg-${{ github.event.inputs.package }}
+          name: build-one-pkg-${{ env.PACKAGE }}
           path: ${{ steps.build.outputs.pkg_file }}
           retention-days: 30
 
@@ -221,6 +217,6 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: build-one-log-${{ github.event.inputs.package }}
+          name: build-one-log-${{ env.PACKAGE }}
           path: build-one.log
           retention-days: 30

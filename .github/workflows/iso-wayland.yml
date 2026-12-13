@@ -129,16 +129,16 @@ jobs:
           done
 
           # Copy all runtime libraries that ldd resolves on the CI machine for each binary.
-          # This catches every dependency (loader, libc, libm, libudev, libevdev, etc.) in
-          # one pass instead of maintaining a fragile hardcoded list. ldd is run on the
-          # binaries already copied into initramfs/bin/ (not the temp extraction dirs,
-          # which are deleted before this loop runs).
+          # LD_LIBRARY_PATH includes initramfs/usr/lib so ldd can find the sysroot-built
+          # libs (libwlroots, libwayland-server, etc.) that tinywl links against — without
+          # this they show as "not found" and their transitive deps (libdisplay-info, etc.)
+          # are never copied.
           for b in initramfs/bin/seatd initramfs/bin/tinywl initramfs/bin/foot; do
             [ -x "$b" ] || continue
             echo "[initramfs] ldd $b:"
-            ldd "$b" 2>/dev/null || true
-            ldd "$b" >/dev/null 2>&1 || continue
-            ldd "$b" 2>/dev/null | grep -oE '/[^ )]+' | while read -r so; do
+            LD_LIBRARY_PATH="initramfs/usr/lib" ldd "$b" 2>/dev/null || true
+            LD_LIBRARY_PATH="initramfs/usr/lib" ldd "$b" >/dev/null 2>&1 || continue
+            LD_LIBRARY_PATH="initramfs/usr/lib" ldd "$b" 2>/dev/null | grep -oE '/[^ )]+' | while read -r so; do
               case "$so" in
                 *.so*)
                   cp -a -L "$so" initramfs/lib/ 2>/dev/null || true

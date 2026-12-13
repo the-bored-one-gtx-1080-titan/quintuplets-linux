@@ -13,8 +13,9 @@ log "Quintuplets v2 Wayland prototype boot"
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 mount -t devtmpfs devtmpfs /dev
-mkdir -p /run /run/user /dev/pts
+mkdir -p /run /dev/pts
 mount -t tmpfs tmpfs /run
+mkdir -p /run/user
 mount -t devpts devpts /dev/pts 2>/dev/null || true
 chmod 0700 /run/user
 

@@ -71,7 +71,7 @@ jobs:
 
       - name: Build initramfs (busybox + /init + seatd/tinywl/foot + CI libs)
         run: |
-          rm -rf initramfs boot/initrd.gz
+          rm -rf boot/initrd.gz
           mkdir -p initramfs/{bin,dev,proc,sys,run,user,lib,lib64,usr/lib}
           cp /bin/busybox initramfs/bin/busybox
           (cd initramfs/bin && \
@@ -85,7 +85,7 @@ jobs:
             ln -sf busybox sleep && \
             ln -sf busybox ln && \
             ln -sf busybox cat)
-          cp "$GITHUB_WORKSPACE/initramfs/init" initramfs/init
+          # initramfs/init is already present from the checkout; make it executable
           chmod +x initramfs/init
 
           # Extract tinywl/seatd/foot binaries to temp dir to identify executables

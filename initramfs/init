@@ -21,6 +21,7 @@ chmod 0700 /run/user
 # 2. Point the dynamic loader at the host-provided runtime libraries that were
 #    copied into /lib (loader, libc, libm, ... resolved via ldd on the CI
 #    machine — not the repo's source-built glibc).
+export PATH=/bin:/usr/bin
 export LD_LIBRARY_PATH=/lib:/usr/lib
 export XDG_RUNTIME_DIR=/run/user
 

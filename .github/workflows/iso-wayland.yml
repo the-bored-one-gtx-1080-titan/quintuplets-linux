@@ -112,13 +112,16 @@ jobs:
           if [ -n "$b" ]; then cp -a "$b" initramfs/bin/; tinywl_bin="$b"; fi
           rm -rf "$ex"
 
-          # Copy shared objects provided by the built packages into /usr/lib
-          for pkg in seatd foot tinywl; do
+          # Copy shared objects provided by the built packages into /usr/lib.
+          # tinywl needs libwlroots, libwayland-*, libxkbcommon, libEGL, libGLESv2,
+          # libgbm, libdrm, libinput, libseat, libpixman-1 — so copy .so* from ALL
+          # relevant packages, not just seatd/foot/tinywl.
+          for pkg in seatd foot tinywl wlroots wayland libxkbcommon libdrm mesa libinput pixman; do
             case "$pkg" in
               tinywl) PKG="$TINYWL_PKG" ;;
               *) PKG=$(ls /tmp/packages/${pkg}-*.pkg.tar.zst 2>/dev/null | head -1) ;;
             esac
-            [ -n "$PKG" ] || continue
+            [ -n "$PKG" ] || { echo "[WARN] package not found: $pkg"; continue; }
             ex=$(mktemp -d)
             tar --zstd -xf "$PKG" -C "$ex"
             find "$ex" -name '*.so*' -exec cp -a {} initramfs/usr/lib/ \; 2>/dev/null || true
@@ -137,6 +140,7 @@ jobs:
               -name "$lib" 2>/dev/null | head -1)
             [ -n "$so" ] || { echo "[WARN] CI lib not found: $lib"; continue; }
             cp -a "$so" initramfs/lib/ 2>/dev/null || true
+            cp -a "$so" initramfs/lib64/ 2>/dev/null || true
             echo "[initramfs] copied $lib from $so"
           done
 

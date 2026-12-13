@@ -38,4 +38,4 @@ build: |
     -I. -DWLR_USE_UNSTABLE \
     -L"$SYSROOT_LIB" \
     $(pkg-config --cflags --libs wlroots wayland-server wayland-client xkbcommon pixman-1) \
-    -linput -lseat -lEGL -lGLESv2 -lwayland-cursor -ludev -ldrm -lm
+    -linput -lseat -lEGL -lGLESv2 -lwayland-cursor -ludev -ldrm -lglapi -lm

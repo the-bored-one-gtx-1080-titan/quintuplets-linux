@@ -75,7 +75,7 @@ jobs:
             scdoc valgrind check doxygen \
             spirv-tools libvulkan-dev \
             libcap-dev libseccomp-dev libkmod-dev libsystemd-dev \
-            libmtdev-dev libevdev-dev libwacom-dev \
+            libmtdev-dev libevdev-dev libwacom-dev libdisplay-info-dev \
             libpciaccess-dev \
             libxml2-dev libmount-dev \
             libwayland-bin libwayland-dev \

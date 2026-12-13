@@ -135,6 +135,8 @@ jobs:
           # which are deleted before this loop runs).
           for b in initramfs/bin/seatd initramfs/bin/tinywl initramfs/bin/foot; do
             [ -x "$b" ] || continue
+            echo "[initramfs] ldd $b:"
+            ldd "$b" 2>/dev/null || true
             ldd "$b" >/dev/null 2>&1 || continue
             ldd "$b" 2>/dev/null | grep -oE '/[^ )]+' | while read -r so; do
               case "$so" in
@@ -146,6 +148,18 @@ jobs:
               esac
             done
           done
+
+          # Explicit fallback: tinywl needs libudev.so.1 at runtime but ldd may not
+          # list it if the binary's RUNPATH interferes. Copy it directly from CI.
+          udev_so=$(find /lib /usr/lib /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu \
+            -name "libudev.so.1" 2>/dev/null | head -1)
+          if [ -n "$udev_so" ]; then
+            cp -a -L "$udev_so" initramfs/lib/ 2>/dev/null || true
+            cp -a -L "$udev_so" initramfs/lib64/ 2>/dev/null || true
+            echo "[initramfs] copied libudev.so.1 from $udev_so"
+          else
+            echo "[WARN] libudev.so.1 not found on CI machine"
+          fi
 
           # Safety belt: ensure no headers or pkgconfig files ship in the ISO.
           find initramfs -name '*.h' -delete 2>/dev/null || true

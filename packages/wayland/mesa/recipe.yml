@@ -34,4 +34,4 @@ build: "CFLAGS=\"${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-c
   \ \\\n  -Dglx=disabled \\\n  -Dgbm=enabled \\\n  -Dshared-glapi=enabled \\\n  -Dllvm=disabled \\\n\
   \  -Dvalgrind=disabled \\\n  -Dtools=\nninja -C build -j$(nproc)\n\
   DESTDIR=$PKGDIR ninja -C build install\n# Strip to save space\nfind $PKGDIR/usr/lib\
-  \ -name \"*.so*\" -exec ${STRIP} --strip-unneeded {} \\;\nrm -rf $PKGDIR/usr/include"
+  \ -name \"*.so*\" -exec ${STRIP} --strip-unneeded {} \\;\n# Headers are stripped when the ISO is built, not in the package

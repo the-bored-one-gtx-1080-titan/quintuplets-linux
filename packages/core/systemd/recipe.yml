@@ -28,7 +28,7 @@ build: "CFLAGS=\"${CFLAGS:-} -Wno-discarded-qualifiers -Wno-override-init\" meso
   \ \\\n  -Dsysvinit-path= \\\n  -Dsysvrcnd-path= \
   -Ddefault-locale=C.UTF-8\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja\
   \ -C build install\n# Remove unnecessary files\nrm -rf $PKGDIR/usr/share/man\nrm\
-  \ -rf $PKGDIR/usr/share/doc\nrm -rf $PKGDIR/usr/share/pkgconfig\nrm -rf $PKGDIR/usr/include\n\
+  \ -rf $PKGDIR/usr/share/doc\nrm -rf $PKGDIR/usr/share/pkgconfig\n# Headers are stripped when the ISO is built, not in the package\n\
   # Keep only essential units\nfind $PKGDIR/usr/lib/systemd -name \"*.service\" -o\
   \ -name \"*.target\" -o -name \"*.socket\" | \\\n  grep -vE \"(systemd-journald|systemd-udevd|systemd-networkd|systemd-resolved|systemd-logind|getty@|serial-getty@|systemd-user-sessions|systemd-update-utmp)\"\
   \ | xargs rm -f"

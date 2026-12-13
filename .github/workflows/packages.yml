@@ -377,6 +377,88 @@ jobs:
             exit 1
           fi
 
+      - name: ldd report (library dependency check)
+        if: always()
+        continue-on-error: true
+        run: |
+          set +e
+          WORKSPACE="$GITHUB_WORKSPACE"
+          pkgdir=$(mktemp -d)
+          # Collect all library sonames provided by our built packages
+          provided=""
+          for pkg in "$WORKSPACE"/*.pkg.tar.zst; do
+            [ -e "$pkg" ] || continue
+            ex="$pkgdir/extracted/$(basename "$pkg" .pkg.tar.zst)"
+            mkdir -p "$ex"
+            tar --zstd -xf "$pkg" -C "$ex" 2>/dev/null || true
+            while IFS= read -r -d '' lib; do
+              provided+="$(basename "$lib")"$'\n'
+            done < <(find "$ex" -name '*.so*' -print0 2>/dev/null)
+          done
+          # For every ELF binary/library, run ldd and report libraries not provided by our packages
+          {
+            echo ""
+            echo "## ldd Report (libraries not provided by our packages)"
+            echo "| Binary | Unresolved Libraries |"
+            echo "|--------|----------------------|"
+            count=0
+            while IFS= read -r -d '' bin; do
+              if file "$bin" 2>/dev/null | grep -q 'ELF'; then
+                unresolved=$(ldd "$bin" 2>/dev/null | awk '{print $1}' | grep -v '^$' | grep -v '^linux-vdso.so.1$' | sort -u | while read -r lib; do
+                  if ! printf '%s\n' "$provided" | grep -qxF "$lib"; then
+                    echo "$lib"
+                  fi
+                done | grep -v '^$')
+                if [ -n "$unresolved" ]; then
+                  ulist=$(printf '%s\n' "$unresolved" | tr '\n' ', ' | sed 's/, $//')
+                  echo "| $bin | $ulist |"
+                  count=$((count + 1))
+                fi
+              fi
+            done < <(find "$pkgdir" -type f -print0 2>/dev/null)
+            echo ""
+            if [ "$count" -eq 0 ]; then
+              echo "All ELF binaries resolve library dependencies within our packages."
+            else
+              echo "$count binary/libraries have unresolved dependencies."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Detailed report to file for artifact upload
+          {
+            echo "LDD Report - libraries not provided by our packages"
+            echo "===================================================="
+            echo ""
+            count=0
+            while IFS= read -r -d '' bin; do
+              if file "$bin" 2>/dev/null | grep -q 'ELF'; then
+                unresolved=$(ldd "$bin" 2>/dev/null | awk '{print $1}' | grep -v '^$' | grep -v '^linux-vdso.so.1$' | sort -u | while read -r lib; do
+                  if ! printf '%s\n' "$provided" | grep -qxF "$lib"; then
+                    echo "$lib"
+                  fi
+                done | grep -v '^$')
+                if [ -n "$unresolved" ]; then
+                  echo "=== $bin ==="
+                  echo "$unresolved"
+                  echo ""
+                  count=$((count + 1))
+                fi
+              fi
+            done < <(find "$pkgdir" -type f -print0 2>/dev/null)
+            if [ "$count" -eq 0 ]; then
+              echo "All ELF binaries resolve library dependencies within our packages."
+            fi
+          } > "$GITHUB_WORKSPACE/ldd-report.txt"
+          rm -rf "$pkgdir"
+
+      - name: Upload ldd report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ldd-report
+          path: ldd-report.txt
+          retention-days: 30
+
       - name: Upload all package artifacts
         if: always()
         continue-on-error: true

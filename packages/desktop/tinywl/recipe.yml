@@ -27,15 +27,20 @@ build: |
     "$WAYLAND_PROTOCOLS/stable/xdg-shell/xdg-shell.xml" \
     xdg-shell-protocol.h
 
-  # Link tinywl against sysroot-built wlroots and its runtime dependencies.
-  # Shared objects of built packages live under $SYSROOT/usr/lib/<multiarch>.
-  # pkg-config resolves wlroots/wayland/xkbcommon/pixman from sysroot; the
-  # explicit -l flags pull wlroots' transitive deps (libinput, libseat,
-  # libEGL, libGLESv2, libudev, libdrm, libwayland-cursor) which pkg-config
-  # does not transitively link under modern --no-copy-dt-needed-entries.
-  SYSROOT_LIB="$SYSROOT/usr/lib/x86_64-linux-gnu"
+  # Sanity check: wlroots.pc must be present in the sysroot before linking.
+  if [ ! -f "$SYSROOT/usr/lib/pkgconfig/wlroots.pc" ] && \
+     [ ! -f "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig/wlroots.pc" ]; then
+    echo "ERROR: wlroots.pc not found in sysroot pkgconfig dirs" >&2
+    exit 1
+  fi
+
+  # Link against sysroot-built wlroots via pkg-config. Use -Wl,-rpath-link so
+  # the linker resolves wlroots' transitive DT_NEEDED libraries (libinput,
+  # libseat, libEGL, libGLESv2, libudev, libdrm, libglapi, ...) from the
+  # sysroot without hand-listing every -l flag. The sysroot pkg-config has
+  # prefix rewritten to $SYSROOT/usr so --cflags --libs point at our build.
   gcc -o $PKGDIR/usr/bin/tinywl $SRCDIR/tinywl/tinywl.c \
     -I. -DWLR_USE_UNSTABLE \
-    -L"$SYSROOT_LIB" \
-    $(pkg-config --cflags --libs wlroots wayland-server wayland-client xkbcommon pixman-1) \
-    -linput -lseat -lEGL -lGLESv2 -lwayland-cursor -ludev -ldrm -lglapi -lm
+    -Wl,-rpath-link,$SYSROOT/usr/lib:$SYSROOT/usr/lib/x86_64-linux-gnu \
+    $(pkg-config --cflags --libs wlroots wayland-server xkbcommon) \
+    -lm

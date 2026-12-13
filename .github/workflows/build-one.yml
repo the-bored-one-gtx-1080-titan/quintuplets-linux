@@ -1,0 +1,226 @@
+name: Build One Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Package name to build (must match an entry in ci/build-order.txt)'
+        required: true
+        type: string
+
+jobs:
+  build-one:
+    name: Build Single Package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            meson ninja-build cmake pkg-config \
+            python3 python3-pip python3-mako \
+            libssl-dev zlib1g-dev libelf-dev linux-libc-dev linux-headers-generic libc6-dev \
+            bison flex bc gperf docbook-xsl libxslt1-dev \
+            ccache bzip2 xz-utils curl tar \
+            gcc-14 g++-14 \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+            scdoc valgrind check doxygen \
+            spirv-tools libvulkan-dev \
+            libcap-dev libseccomp-dev libkmod-dev libsystemd-dev \
+            libmtdev-dev libevdev-dev libwacom-dev libdisplay-info-dev \
+            libpciaccess-dev \
+            libxml2-dev libmount-dev \
+            libwayland-bin libwayland-dev \
+            libcurl4-openssl-dev \
+            libutf8proc-dev \
+            libpng-dev \
+            libjpeg-dev \
+            libfontconfig-dev \
+            glslang-tools
+
+      - name: Install yq (mikefarah)
+        run: |
+          wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.44.2/yq_linux_amd64
+          chmod +x /usr/local/bin/yq
+
+      - name: Get latest Build Packages run
+        id: get-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Prefer a fully successful run; fall back to the latest run because
+          # artifacts are uploaded with if: always() even when the run concludes
+          # failure (e.g. due to the pre-existing blocked netsurf package).
+          RUN_ID=$(gh run list --workflow "Build Packages" --status success --limit 1 \
+            --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --workflow "Build Packages" --limit 1 \
+              --json databaseId -q '.[0].databaseId')
+          fi
+          echo "run_id=$RUN_ID" >> $GITHUB_OUTPUT
+          echo "Using packages run: $RUN_ID"
+
+      - name: Download all packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ steps.get-run.outputs.run_id }}" --name all-packages --dir /tmp/packages
+          ls -la /tmp/packages/
+
+      - name: Setup sysroot from built packages
+        run: |
+          source ci/common.sh
+          SYSROOT="$GITHUB_WORKSPACE/sysroot"
+          rm -rf "$SYSROOT"
+          mkdir -p "$SYSROOT/usr/include" "$SYSROOT/usr/lib/pkgconfig" \
+            "$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig" "$SYSROOT/usr/share/pkgconfig"
+
+          # Extract every built package except base system packages, exactly as
+          # packages.yml does (glibc|linux|linux-headers|busybox are excluded).
+          for pkg in /tmp/packages/*.pkg.tar.zst; do
+            [ -e "$pkg" ] || continue
+            name=$(basename "$pkg")
+            case "$name" in
+              glibc-*|linux-*|linux-headers-*|busybox-*) continue ;;
+            esac
+            echo "[sysroot] extracting $name"
+            tar --zstd -xf "$pkg" -C "$SYSROOT"
+          done
+
+          # Rewrite .pc prefixes so pkg-config finds built packages in sysroot
+          # (idempotent: rewriting an already-rewritten prefix is a no-op).
+          find "$SYSROOT" -name "*.pc" -exec sed -i "s|^prefix=/usr$|prefix=$SYSROOT/usr|" {} + 2>/dev/null || true
+
+      - name: Build single package
+        id: build
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          source ci/common.sh
+          set +e
+
+          PACKAGE="${{ github.event.inputs.package }}"
+          SYSROOT="$GITHUB_WORKSPACE/sysroot"
+          LOG="$GITHUB_WORKSPACE/build-one.log"
+          : > "$LOG"
+
+          # Locate recipe in build order
+          RECIPE_FILE=""
+          while IFS='|' read -r pkg path arch; do
+            [ -z "$pkg" ] && continue
+            if [ "$pkg" = "$PACKAGE" ]; then
+              RECIPE_FILE="$path/recipe.yml"
+              break
+            fi
+          done < ci/build-order.txt
+
+          if [ -z "$RECIPE_FILE" ]; then
+            echo "Package $PACKAGE not found in ci/build-order.txt" | tee -a "$LOG"
+            echo "pkg_file=" >> $GITHUB_OUTPUT
+            echo "build_status=1" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          RECIPE_DIR=$(dirname "$RECIPE_FILE")
+          NAME=$(yq eval '.name' "$RECIPE_FILE")
+          VERSION=$(yq eval '.version' "$RECIPE_FILE")
+          BUILD_SCRIPT=$(yq eval '.build' "$RECIPE_FILE")
+          SOURCE_URL=$(yq eval '.source.url' "$RECIPE_FILE")
+          SOURCE_SHA256=$(yq eval '.source.sha256' "$RECIPE_FILE")
+
+          setup_cross_env x86_64
+
+          # Re-apply sysroot paths after setup_cross_env resets PKG_CONFIG_PATH
+          # (same rationale as packages.yml: setup_cross_env wipes sysroot paths).
+          export PKG_CONFIG_PATH="$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/lib/x86_64-linux-gnu/pkgconfig:$SYSROOT/usr/share/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig"
+          export PKG_CONFIG_SYSROOT_DIR=""
+          export CPPFLAGS="-isystem $SYSROOT/usr/include ${CPPFLAGS:-}"
+          export LDFLAGS="-L$SYSROOT/usr/lib ${LDFLAGS:-}"
+
+          BUILD_DIR=$(mktemp -d)
+          PKGDIR="$BUILD_DIR/pkg"
+          SRCDIR="$BUILD_DIR/src"
+          mkdir -p "$PKGDIR" "$SRCDIR"
+
+          # Fetch and verify source
+          SOURCE_FILE="$SRCDIR/source"
+          FETCH_OK=1
+          for attempt in 1 2 3; do
+            HTTP_CODE=$(curl -L --connect-timeout 30 --max-time 180 --retry 2 --retry-delay 10 \
+              -o "$SOURCE_FILE" -w "%{http_code}" "$SOURCE_URL" 2>/dev/null)
+            CURL_EXIT=$?
+            if [ "$CURL_EXIT" -eq 0 ] && [ "$HTTP_CODE" = "200" ]; then
+              FETCH_OK=0
+              break
+            fi
+            sleep 10
+          done
+          if [ "$FETCH_OK" -ne 0 ]; then
+            echo "Download failed for $PACKAGE" | tee -a "$LOG"
+            echo "pkg_file=" >> $GITHUB_OUTPUT
+            echo "build_status=1" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          if [ "$SOURCE_SHA256" != "local-source" ] && [ -n "$SOURCE_SHA256" ]; then
+            echo "$SOURCE_SHA256  $SOURCE_FILE" | sha256sum -c - | tee -a "$LOG"
+          fi
+
+          # Extract source
+          case "$SOURCE_URL" in
+            *.tar.bz2|*.tbz2) tar -xjf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+            *.tar.xz|*.txz)   tar -xJf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+            *.tar.gz|*.tgz|*) tar -xzf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+          esac
+
+          # Copy recipe-local config.frag / config-hardware.frag (e.g. kernel)
+          if [ -f "$RECIPE_DIR/config.frag" ]; then
+            cp "$RECIPE_DIR/config.frag" "$SRCDIR/config.frag"
+          fi
+          if [ -f "$RECIPE_DIR/config-hardware.frag" ]; then
+            cp "$RECIPE_DIR/config-hardware.frag" "$SRCDIR/config-hardware.frag"
+          fi
+
+          # Run build (subshell so a failure cannot abort the outer script)
+          cd "$SRCDIR"
+          ( eval "$BUILD_SCRIPT" 2>&1 | tee -a "$LOG" )
+          BUILD_STATUS=$?
+
+          # Package only on success (same as packages.yml)
+          if [ "$BUILD_STATUS" -eq 0 ]; then
+            PKG_FILE="$NAME-$VERSION-x86_64.pkg.tar.zst"
+            cd "$PKGDIR"
+            tar --zstd -cf "${GITHUB_WORKSPACE}/$PKG_FILE" .
+            echo "pkg_file=$PKG_FILE" >> $GITHUB_OUTPUT
+            echo "=== Built $PKG_FILE ===" | tee -a "$LOG"
+          else
+            echo "pkg_file=" >> $GITHUB_OUTPUT
+            echo "=== $PACKAGE FAILED (exit $BUILD_STATUS, see build-one.log) ===" | tee -a "$LOG"
+          fi
+
+          cd "$GITHUB_WORKSPACE"
+          rm -rf "$BUILD_DIR"
+
+          echo "build_status=$BUILD_STATUS" >> $GITHUB_OUTPUT
+
+      - name: Upload package artifact
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-one-pkg-${{ github.event.inputs.package }}
+          path: ${{ steps.build.outputs.pkg_file }}
+          retention-days: 30
+
+      - name: Upload build log
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-one-log-${{ github.event.inputs.package }}
+          path: build-one.log
+          retention-days: 30

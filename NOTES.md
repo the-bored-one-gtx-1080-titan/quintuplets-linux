@@ -233,8 +233,9 @@ A prototype ISO that boots in QEMU to a Wayland session (tinywl as temporary sta
 | 9 | 49171384621 | ISO Wayland Prototype | failure | libudev1 installed on CI but libudev.so.1 not copied into initramfs — ldd loop didn't catch it. Fix: add ldd debug output + explicit libudev.so.1 fallback copy. |
 | 10 | 49171885051 | ISO Wayland Prototype | failure | libudev fixed; tinywl now fails on libdisplay-info.so.1 — ldd can't find sysroot libs (libwlroots.so.12 => not found) so transitive deps aren't copied. Fix: add LD_LIBRARY_PATH=initramfs/usr/lib to ldd calls. |
 | 11 | 49172402294 | ISO Wayland Prototype | failure | libdisplay-info fixed; tinywl now fails on libwacom.so.9 — libwacom not in package copy list AND not installed on CI, so ldd shows "not found". Fix: bulk copy all sysroot .so* from initramfs/usr/lib into initramfs/lib/ + absolute LD_LIBRARY_PATH for ldd. |
-| 12 | 49172984934 | ISO Wayland Prototype | failure | libwacom.so.9 not installed on CI and not in any built package — ldd shows "not found", nothing copied. Fix: install libwacom2 apt package so ldd resolves it via LD_LIBRARY_PATH. |
-| 13 | — | ISO Wayland Prototype | pending | Install libwacom2 on CI so ldd finds libwacom.so.9 and copies it into initramfs. Trigger: push ci/iso.target. |
+| 12 | 49172984934 | ISO Wayland Prototype | failure | libwacom.so.9 not installed on CI and not in any built package — ldd shows "not found", nothing copied. Fix: install libwacom9 apt package (not libwacom2 — Debian naming: libwacom.so.9 → package libwacom9). |
+| 13 | 49173419347 | ISO Wayland Prototype | failure | apt failed: "Unable to locate package libwacom2" — wrong package name. Debian naming: libwacom.so.9 → package libwacom9 (already fixed above). |
+| 14 | — | ISO Wayland Prototype | pending | libwacom9 installed, push ci/iso.target. Trigger: push ci/iso.target. |
 
 ## Next
 1. Trigger iso-wayland.yml (push ci/iso.target to overnight) → watch run.

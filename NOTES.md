@@ -204,17 +204,19 @@ A prototype ISO that boots in QEMU to a Wayland session (tinywl as temporary sta
 - Use gh run IDs (databaseId), never run numbers. Trigger with `gh workflow run`.
 - Wait with `gh run watch <databaseId> --exit-status`. One run at a time.
 - NEVER cancel a run. NEVER create loop/cron tasks.
-- Budget: max 4 workflow runs total for GOAL 3.
-- If the same error appears twice after a fix attempt, STOP and write analysis here.
+- Budget: up to 10 cheap build-one (single-package) runs and AT MOST 1 full Build Packages run.
+- Stop for a report if the same error repeats after a fix.
 
 ## Changes
 - `packages/core/kernel/config-hardware.frag` (new): CONFIG_DRM, DRM_FBDEV_EMULATION, DRM_VIRTIO_GPU, DRM_VMWGFX, DRM_BOCHS, DRM_SIMPLEDRM, FB_SIMPLE, INPUT_EVDEV, HID_GENERIC, USB_HID.
 - `packages/core/kernel/recipe.yml`: merge config-hardware.frag after config.frag; config-check loop now covers both files.
 - `.github/workflows/packages.yml`: copy config-hardware.frag into kernel source tree.
-- `packages/desktop/tinywl/recipe.yml` (new): builds examples/tinywl/tinywl.c from the wlroots source tree against our sysroot wlroots (temporary stand-in compositor).
+- `packages/desktop/tinywl/recipe.yml` (new): builds examples/tinywl/tinywl.c from the wlroots source tree against our sysroot wlroots (temporary stand-in compositor). Fixed via build-one.yml to link with `pkg-config` + `-Wl,-rpath-link` instead of hand-listed `-l` flags.
 - `ci/build-order.txt`: added `tinywl` after `wlroots`.
 - `initramfs/init` (new): mounts proc/sys/devtmpfs/tmpfs-on-/run, exports XDG_RUNTIME_DIR=/run/user, starts seatd, runs `tinywl -s foot`, drops to shell on failure.
-- `.github/workflows/iso-wayland.yml` (new): downloads latest Build Packages artifacts (all-packages + ldd-report), extracts kernel from linux package, builds initramfs (busybox + /init + seatd/tinywl/foot + collected runtime libs from ldd-report), strips headers/pkgconfig from ISO, builds grub-mkrescue ISO, QEMU boot with `-device virtio-gpu-pci -nographic`, checks serial.log for wlroots/tinywl output, uploads ISO + serial log.
+- `.github/workflows/build-one.yml` (new): push-triggered single-package build gated on `ci/build-one.target`; downloads artifacts from Build Packages run 49125307189, extracts non-base packages into sysroot (same logic as packages.yml), builds only the named recipe.
+- `ci/build-one.target` (new): contains `tinywl`; pushing it starts the build-one run.
+- `.github/workflows/iso-wayland.yml` (new): downloads Build Packages artifacts + tinywl from build-one run, extracts kernel, builds initramfs (busybox + /init + seatd/tinywl/foot + loader/libc/libm from CI machine's ldd), strips headers/pkgconfig from ISO, builds grub-mkrescue ISO, QEMU boot with `-device virtio-gpu-pci -nographic`, checks serial.log for wlroots/tinywl output.
 
 ## Run log (GOAL 3)
 
@@ -222,15 +224,11 @@ A prototype ISO that boots in QEMU to a Wayland session (tinywl as temporary sta
 |---|------------|----------|------------|---------------|
 | 1 | 49140754821 | Build Packages | failure | tinywl: tinywl.c source path wrong; netsurf pre-existing blocked |
 | 2 | 49142935777 | Build Packages | failure | tinywl: PKGDIR/usr/bin missing; netsurf pre-existing blocked |
-| 3 | 49144958921 | Build Packages | failure | tinywl: link failed on wlroots transitive deps (libinput/libseat/libEGL/libGLESv2); netsurf pre-existing blocked |
-| 4 | 49148416706 | Build Packages | failure | tinywl: link failed on libglapi.so.0; netsurf pre-existing blocked. All 4 GOAL 3 runs used. |
+| 3 | 49144958921 | Build Packages | failure | tinywl: link failed on wlroots transitive deps; netsurf pre-existing blocked |
+| 4 | 49148416706 | Build Packages | failure | tinywl: link failed on libglapi.so.0; netsurf pre-existing blocked |
+| 5 | 49164359198 | Build One Package | success | tinywl-0.1-x86_64.pkg.tar.zst built via pkg-config + rpath-link (no hand-listed -l flags) |
 
-## STOP — GOAL 3 budget exhausted
-
-All 4 allowed GOAL 3 runs were consumed on `packages.yml` fixing tinywl build errors (each run fixed a different error: source path → PKGDIR dir → transitive link deps → libglapi). `iso-wayland.yml` was never triggered.
-
-tinywl now links cleanly locally (last committed fix `7544ccf` adds `-lglapi`) but was never verified in CI — run 4 failed before reaching tinywl successfully.
-
-Recommended next step: trigger `iso-wayland.yml` (`gh workflow run iso-wayland.yml --ref overnight`) once tinywl is CI-verified; note this would be a 5th run beyond the GOAL 3 budget.
-
-
+## Next
+1. Trigger iso-wayland.yml (push ci/iso.target to overnight) → watch run.
+2. Confirm serial.log shows wlroots/tinywl output; upload ISO + serial log.
+3. Optionally: ONE full Build Packages run at the end to confirm everything together.

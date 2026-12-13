@@ -1,10 +1,12 @@
 name: ISO Wayland Prototype
 
 on:
-  workflow_dispatch:
   push:
     branches: [overnight]
-    paths: ['.github/workflows/iso-wayland.yml', 'initramfs/init']
+    paths:
+      - 'ci/iso.target'
+      - '.github/workflows/iso-wayland.yml'
+      - 'initramfs/init'
 
 jobs:
   iso-wayland:
@@ -23,26 +25,37 @@ jobs:
             grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools \
             busybox-static qemu-system-x86
 
-      - name: Get latest Build Packages run
+      - name: Find latest successful Build One Package run for tinywl
+        id: tinywl-run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RUN_ID=$(gh run list --workflow "Build Packages" --limit 1 --json databaseId -q '.[0].databaseId')
-          echo "PACKAGES_RUN_ID=$RUN_ID" >> $GITHUB_ENV
-          echo "Using packages run: $RUN_ID"
+          RUN_ID=$(gh run list --workflow "Build One Package" --status success --limit 1 \
+            --json databaseId -q '.[0].databaseId')
+          echo "TINYWL_RUN_ID=$RUN_ID" >> $GITHUB_ENV
+          echo "Using tinywl build run: $RUN_ID"
 
-      - name: Download all packages
+      - name: Download tinywl package from build-one run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "$PACKAGES_RUN_ID" --name all-packages --dir /tmp/packages
+          gh run download "$TINYWL_RUN_ID" --name build-one-pkg-tinywl --dir /tmp/tinywl-pkg
+          ls -la /tmp/tinywl-pkg/
+
+      - name: Download all packages from run 49125307189
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Deterministic: download from the specific successful Build Packages
+          # run 49125307189 (the run where all non-blocked packages built).
+          gh run download 49125307189 --name all-packages --dir /tmp/packages
           ls -la /tmp/packages/
 
-      - name: Download ldd report
+      - name: Download ldd report from run 49125307189
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "$PACKAGES_RUN_ID" --name ldd-report --dir /tmp/ldd
+          gh run download 49125307189 --name ldd-report --dir /tmp/ldd
           ls -la /tmp/ldd/
 
       - name: Extract kernel image from linux package
@@ -56,7 +69,7 @@ jobs:
           rm -rf "$tmpdir"
           ls -la boot/vmlinuz
 
-      - name: Build initramfs (busybox + /init + seatd/tinywl/foot + runtime libs)
+      - name: Build initramfs (busybox + /init + seatd/tinywl/foot + CI libs)
         run: |
           rm -rf initramfs boot/initrd.gz
           mkdir -p initramfs/{bin,dev,proc,sys,run,user,lib,lib64,usr/lib}
@@ -75,33 +88,57 @@ jobs:
           cp "$GITHUB_WORKSPACE/initramfs/init" initramfs/init
           chmod +x initramfs/init
 
-          # Copy compositor/seatd/foot binaries and their package-provided libs
-          for pkg in seatd tinywl foot; do
+          # Extract tinywl/seatd/foot binaries to temp dir to identify executables
+          tinywl_bin=""
+          seatd_bin=""
+          foot_bin=""
+          for pkg in seatd foot; do
             PKG=$(ls /tmp/packages/${pkg}-*.pkg.tar.zst 2>/dev/null | head -1)
             [ -n "$PKG" ] || { echo "[WARN] package not found: $pkg"; continue; }
             ex=$(mktemp -d)
             tar --zstd -xf "$PKG" -C "$ex"
-            find "$ex" -type f -executable -exec cp -a {} initramfs/bin/ \; 2>/dev/null || true
+            b=$(find "$ex" -type f -executable -name "$pkg" | head -1)
+            if [ -n "$b" ]; then
+              cp -a "$b" initramfs/bin/
+              case "$pkg" in seatd) seatd_bin="$b" ;; foot) foot_bin="$b" ;; esac
+            fi
+            rm -rf "$ex"
+          done
+          # tinywl came from the build-one artifact, not the packages run
+          TINYWL_PKG=$(ls /tmp/tinywl-pkg/tinywl-*.pkg.tar.zst 2>/dev/null | head -1)
+          ex=$(mktemp -d)
+          tar --zstd -xf "$TINYWL_PKG" -C "$ex"
+          b=$(find "$ex" -type f -executable -name tinywl | head -1)
+          if [ -n "$b" ]; then cp -a "$b" initramfs/bin/; tinywl_bin="$b"; fi
+          rm -rf "$ex"
+
+          # Copy shared objects provided by the built packages into /usr/lib
+          for pkg in seatd foot tinywl; do
+            case "$pkg" in
+              tinywl) PKG="$TINYWL_PKG" ;;
+              *) PKG=$(ls /tmp/packages/${pkg}-*.pkg.tar.zst 2>/dev/null | head -1) ;;
+            esac
+            [ -n "$PKG" ] || continue
+            ex=$(mktemp -d)
+            tar --zstd -xf "$PKG" -C "$ex"
             find "$ex" -name '*.so*' -exec cp -a {} initramfs/usr/lib/ \; 2>/dev/null || true
             rm -rf "$ex"
           done
 
-          # Kernel dynamic linker (needed by dynamically-linked binaries)
-          cp -a /lib64/ld-linux-x86-64.so.2 initramfs/lib64/ 2>/dev/null || true
-
-          # Collect unresolved host runtime libraries from the ldd report.
-          # Only shared objects are copied — headers and pkgconfig are never
-          # added to the ISO image (stripped from ISO image only).
-          grep -oE '^lib[[:alnum:]_.+-]+\.so[^[:space:]]*' /tmp/ldd/ldd-report.txt \
-            | sort -u > /tmp/unresolved-libs.txt || true
-          while IFS= read -r lib; do
-            [ -z "$lib" ] && continue
-            so=$(find /usr/lib /lib /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu \
+          # Copy the dynamic loader and libc/libm that ldd resolved on the CI
+          # machine (the ones the binaries were linked against), NOT the
+          # repo's source-built glibc.
+          for b in "$tinywl_bin" "$seatd_bin" "$foot_bin"; do
+            [ -n "$b" ] || continue
+            ldd "$b" >/dev/null 2>&1 || continue
+          done
+          for lib in ld-linux-x86-64.so.2 libc.so.6 libm.so.6; do
+            so=$(find /lib /lib64 /usr/lib /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu \
               -name "$lib" 2>/dev/null | head -1)
-            [ -n "$so" ] || { echo "[WARN] unresolved lib not found on host: $lib"; continue; }
-            real=$(realpath "$so")
-            cp -a "$real" "initramfs/lib/$lib"
-          done < /tmp/unresolved-libs.txt
+            [ -n "$so" ] || { echo "[WARN] CI lib not found: $lib"; continue; }
+            cp -a "$so" initramfs/lib/ 2>/dev/null || true
+            echo "[initramfs] copied $lib from $so"
+          done
 
           # Safety belt: ensure no headers or pkgconfig files ship in the ISO.
           find initramfs -name '*.h' -delete 2>/dev/null || true

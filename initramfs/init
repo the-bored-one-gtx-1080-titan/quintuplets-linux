@@ -18,10 +18,13 @@ mount -t tmpfs tmpfs /run
 mount -t devpts devpts /dev/pts 2>/dev/null || true
 chmod 0700 /run/user
 
-export XDG_RUNTIME_DIR=/run/user
+# 2. Point the dynamic loader at the host-provided runtime libraries that were
+#    copied into /lib (loader, libc, libm, ... resolved via ldd on the CI
+#    machine — not the repo's source-built glibc).
 export LD_LIBRARY_PATH=/lib:/usr/lib
+export XDG_RUNTIME_DIR=/run/user
 
-# 2. Start seatd (DRM seat management) in the background
+# 3. Start seatd (DRM seat management) in the background
 log "starting seatd"
 seatd &
 for i in 1 2 3 4 5 6 7 8 9 10; do
@@ -31,7 +34,7 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 0.5
 done
 
-# 3. Run tinywl (temporary stand-in compositor) with foot
+# 4. Run tinywl (temporary stand-in compositor) with foot
 log "starting tinywl -s foot"
 if tinywl -s foot; then
   log "tinywl exited cleanly"
@@ -39,5 +42,5 @@ else
   log "tinywl failed - dropping to shell"
 fi
 
-# 4. Shell reachable on failure / after the compositor exits
+# 5. Shell reachable on failure / after the compositor exits
 exec setsid cttyhack sh

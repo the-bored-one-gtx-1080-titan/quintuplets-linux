@@ -24,4 +24,4 @@ source:
 build: "CFLAGS=\"${CFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type -Wno-implicit-function-declaration\" CXXFLAGS=\"${CXXFLAGS:-} -Wno-override-init -Wno-discarded-qualifiers -Wno-cast-function-type\" meson setup build ${MESON_CROSS_ARGS} \\\n  --prefix=/usr \\\n  --buildtype=release \\\n  -Dexamples=false\
   \ \\\n  -Dbackends=drm,libinput \\\n  -Drenderers=gles2 \\\n  -Dxwayland=disabled\
   \ \\\n  -Ddefault_library=shared\nninja -C build -j$(nproc)\nDESTDIR=$PKGDIR ninja\
-  \ -C build install\n# Headers and .pc files are stripped when the ISO is built, not in the package
+  \ -C build install\n# Headers and .pc files are stripped when the ISO is built, not in the package"

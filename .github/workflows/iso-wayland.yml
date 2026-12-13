@@ -135,7 +135,7 @@ jobs:
             [ -n "$b" ] || continue
             ldd "$b" >/dev/null 2>&1 || continue
           done
-          for lib in ld-linux-x86-64.so.2 libc.so.6 libm.so.6 libudev.so.1 libcap.so.2 libdisplay-info.so.1 libexpat.so.1 libffi.so.8 libsystemd.so.0; do
+          for lib in ld-linux-x86-64.so.2 libc.so.6 libm.so.6 libudev.so.1 libcap.so.2 libdisplay-info.so.1 libexpat.so.1 libffi.so.8 libsystemd.so.0 libmtdev.so.1; do
             so=$(find /lib /lib64 /usr/lib /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu \
               -name "$lib" 2>/dev/null | head -1)
             [ -n "$so" ] || { echo "[WARN] CI lib not found: $lib"; continue; }

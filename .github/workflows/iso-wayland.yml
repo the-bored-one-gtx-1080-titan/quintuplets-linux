@@ -23,7 +23,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools \
-            busybox-static qemu-system-x86
+            busybox-static qemu-system-x86 libdisplay-info1
 
       - name: Find latest successful Build One Package run for tinywl
         id: tinywl-run

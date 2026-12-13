@@ -272,8 +272,14 @@ jobs:
             # Run build (continue on error). tee writes to the absolute log path
             # under $GITHUB_WORKSPACE so it survives rm -rf "$BUILD_DIR".
             cd "$SRCDIR"
-            eval "$BUILD_SCRIPT" 2>&1 | tee -a "$LOG"
-            BUILD_STATUS=${PIPESTATUS[0]}
+            # Run the build in a subshell so that a failing package cannot
+            # abort the outer loop. set +e is set above, but this guards
+            # against any pipefail/nounset edge cases that could otherwise
+            # stop the whole build before reaching later packages
+            # (e.g. netsurf is pre-existing blocked and sits before
+            # mesa/foot/wlroots in the discovered order).
+            BUILD_STATUS=0
+            ( eval "$BUILD_SCRIPT" 2>&1 | tee -a "$LOG" ) || BUILD_STATUS=$?
 
             if [ "$BUILD_STATUS" -ne 0 ]; then
               echo "$pkg|$path|build failed (exit $BUILD_STATUS)" >> "$GITHUB_WORKSPACE/failures.txt"

@@ -23,7 +23,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools \
-            busybox-static qemu-system-x86 libdisplay-info1 libmtdev1 libevdev2 libudev1 libwacom9
+            busybox-static qemu-system-x86 libdisplay-info1 libmtdev1 libevdev2 libudev1 libwacom9 \
+            fonts-dejavu-core fontconfig xkb-data socat imagemagick
 
       - name: Find latest successful Build One Package run for tinywl
         id: tinywl-run
@@ -157,6 +158,15 @@ jobs:
           find initramfs/usr/lib -name '*.so*' -exec cp -a -L {} initramfs/lib/ \; 2>/dev/null || true
           echo "[initramfs] copied all sysroot .so* into initramfs/lib/"
 
+          # --- fonts / fontconfig / xkb data (needed by pixman renderer + tinywl) ---
+          # Copy DejaVu fonts, fontconfig config, and XKB data from the CI system
+          # into the initramfs so tinywl can render text / open outputs at boot.
+          mkdir -p initramfs/usr/share/fonts initramfs/usr/share/X11 initramfs/etc/fonts
+          cp -a /usr/share/fonts/truetype/dejavu initramfs/usr/share/fonts/ 2>/dev/null || true
+          cp -a /etc/fonts/fonts.conf initramfs/etc/fonts/fonts.conf 2>/dev/null || true
+          cp -a /usr/share/X11/xkb initramfs/usr/share/X11/xkb 2>/dev/null || true
+          echo "[initramfs] copied fonts / fontconfig / xkb-data"
+
           # Safety belt: ensure no headers or pkgconfig files ship in the ISO.
           find initramfs -name '*.h' -delete 2>/dev/null || true
           find initramfs -name '*.pc' -delete 2>/dev/null || true
@@ -197,11 +207,28 @@ jobs:
           grub-mkrescue -o quintuplets-x86_64.iso .
           ls -la quintuplets-x86_64.iso
 
-      - name: Boot ISO in QEMU (virtio-gpu, serial log)
+      - name: Boot ISO in QEMU (virtio-gpu, serial log + screen dump)
         run: |
           timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso \
-            -nographic -m 1024 -no-reboot -device virtio-gpu-pci -vga none \
+            -m 1024 -no-reboot -vga none -device virtio-gpu-pci \
+            -display none -monitor unix:/tmp/mon.sock,server,nowait \
+            -serial stdio \
             2>&1 | tee serial.log || true
+
+          # Give the compositor a moment to start, then dump the screen.
+          sleep 20
+          if [ -S /tmp/mon.sock ]; then
+            echo "screendump /tmp/screen.ppm" | socat - UNIX-CONNECT:/tmp/mon.sock || true
+            ls -la /tmp/screen.ppm 2>/dev/null || true
+          else
+            echo "[WARN] QEMU monitor socket not found" >&2
+          fi
+
+          # Convert PPM to PNG if ImageMagick is available.
+          if [ -f /tmp/screen.ppm ]; then
+            convert /tmp/screen.ppm /tmp/screen.png 2>/dev/null || true
+            ls -la /tmp/screen.png 2>/dev/null || true
+          fi
 
       - name: Check boot marker (compositor output in serial.log)
         run: |
@@ -229,4 +256,12 @@ jobs:
         with:
           name: serial-log
           path: serial.log
+          retention-days: 30
+
+      - name: Upload screen dump
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-png
+          path: /tmp/screen.png
           retention-days: 30

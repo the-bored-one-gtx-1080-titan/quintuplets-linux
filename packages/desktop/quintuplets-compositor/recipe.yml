@@ -1,16 +1,15 @@
 name: "quintuplets-compositor"
 version: "1.0.0"
 arch: ["x86_64", "aarch64"]
-depends: ["glibc", "wlroots", "wayland", "seatd", "libinput", "libxkbcommon", "pango", "cairo", "gdk-pixbuf"]
+depends: ["glibc", "wlroots", "wayland", "seatd", "libinput", "libxkbcommon"]
 makedepends: ["gcc", "meson", "ninja", "wayland-protocols"]
 source:
-  url: "file:///home/mint/claude/quintuplets-linux/compositor"
+  url: "file://compositor"
   sha256: "local-source"
 build: |
   # Source tree was already copied into SRCDIR from the local source URL
   meson setup build ${MESON_CROSS_ARGS} \
     --prefix=/usr \
-    --buildtype=release \
-    -Dthemes=enabled
+    --buildtype=release
   ninja -C build -j$(nproc)
   DESTDIR=$PKGDIR ninja -C build install

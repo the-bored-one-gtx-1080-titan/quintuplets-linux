@@ -40,7 +40,10 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 0.5
 done
 
-# 4. Run tinywl (temporary stand-in compositor) with foot
+# 4. Run the quintuplets compositor (tinywl-derived, themed) with foot.
+#    Falls back to tinywl if quintuplets-compositor is not installed, then to a
+#    shell if both fail. All output goes to the serial console (captured as
+#    serial.log in CI), which is the debug entry output.
 # Use pixman software renderer (virtio_gpu has no DRI/EGL driver on CI).
 export WLR_RENDERER=pixman
 # Fontconfig + xkb data copied into initramfs by CI build step.
@@ -61,11 +64,13 @@ udevadm trigger
 udevadm settle
 log "udevd started"
 
-log "starting tinywl -s foot"
-if tinywl -s foot; then
-  log "tinywl exited cleanly"
+log "starting quintuplets-compositor -s foot (tinywl fallback)"
+if quintuplets-compositor -s foot; then
+  log "quintuplets-compositor exited cleanly"
+elif tinywl -s foot; then
+  log "quintuplets-compositor not available, tinywl exited cleanly"
 else
-  log "tinywl failed - dropping to shell"
+  log "compositor failed - dropping to shell"
 fi
 
 # 5. Shell reachable on failure / after the compositor exits

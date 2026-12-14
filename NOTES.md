@@ -416,3 +416,74 @@ First real-hardware target for the Wayland ISO. Likely needed drivers/firmware, 
 - **Ethernet**: `rtl8169` or `r8168` (Realtek Gigabit Ethernet)
 
 All marked **"unverified until lspci -nnk from that laptop"** — actual device IDs may differ.
+
+---
+
+# GOAL 7 — Quintuplets v1 live ISO with themed compositor (tinywl-based)
+
+## Goal
+Build a live ISO booting into a themed compositor derived from tinywl, with 5 hardcoded themes (ichika/nino/miku/yotsuba/itsuki), Alt+T theme cycling, `qt.theme=<name>` kernel cmdline parsing, GRUB menu entry per theme, CI boots ISO once per theme with screenshot + "theme: <name>" check in serial.log, README.md with VirtualBox/Ventoy testing instructions + Known limits.
+
+## Constraints / budget
+- Branch `overnight` only. NEVER push to main. Log everything to NOTES.md and commit. Use gh run IDs (databaseId), never run numbers. Wait with `gh run watch <databaseId> --exit-status`. One run at a time. NEVER cancel a run. NEVER create loop/cron tasks.
+- NEVER pass KBUILD_CFLAGS/AFLAGS/LDFLAGS on make, never `sed` kernel sources, never append stub functions, never use -w/-Wno-error.
+- Budget: up to 15 build-one runs, up to 6 iso-wayland runs, at most 1 full Build Packages run. Do NOT start from compositor/include/compositor.h — start from tinywl.
+
+## Sub-steps
+1. Rewrite compositor/meson.build to depend only on wlroots/wayland-server/xkbcommon (+libinput/libseat optional), copy tinywl.c to compositor/src/main.c, update recipe.yml (drop pango/cairo/gdk-pixbuf), set ci/build-one.target to quintuplets-compositor.
+2. Hardcode 5 themes in C (wlr_scene_rect backgrounds, 2px borders), Alt+T theme cycling, qt.theme=<name> cmdline parsing via /proc/cmdline, default ichika, log "theme: <name>"; install theme JSONs to /usr/share/quintuplets/themes.
+3. Update initramfs/init to run quintuplets-compositor -s foot with tinywl fallback.
+4. Add GRUB menu entry per theme passing qt.theme=<name>.
+5. CI boots ISO once per theme, screenshot each, require "theme: <name>" in serial.log, upload 5 PNGs + ISO.
+6. README.md with VirtualBox (VMSVGA, 128MB VRAM) and Ventoy (Secure Boot off) testing instructions + Known limits section.
+
+## Changes (GOAL 7 sub-step 1 — done)
+
+- `compositor/meson.build`: rewritten — depends only on wlroots (>=0.17.0), wayland-server, xkbcommon, optional libinput/libseat. Removed pango/cairo/gdk-pixbuf/wayland-client deps, removed references to non-existent files (output.c, input.c, workspace.c, themes.c, ipc.c, compositor.h, themes.h, ipc.h, desktop file, systemd service). Source is just src/main.c. Installs 5 theme JSONs to /usr/share/quintuplets/themes.
+- `compositor/src/main.c`: copied wlroots 0.17.4 tinywl.c here (1013 lines).
+- `compositor/src/compositor.c`, `compositor/include/compositor.h`: deleted (start from tinywl, not compositor.h per user instruction).
+- `packages/desktop/quintuplets-compositor/recipe.yml`: dropped pango/cairo/gdk-pixbuf from depends; removed `-Dthemes=enabled` meson flag.
+- `ci/build-one.target`: changed from "kernel" to "quintuplets-compositor".
+- meson.setup verified to parse correctly (wlroots not installed locally — CI will compile).
+
+## Run log (GOAL 7)
+(none yet — sub-step 2 next)
+
+
+**virtio-gpu QEMU test (serial.log)** → DRM driver: **virtio_gpu** ✓
+```
+[drm] pci: virtio-gpu-pci detected at 0000:00:03.0
+[drm] Initialized virtio_gpu 0.1.0 0 for 0000:00:03.0 on minor 0
+[backend/drm/backend.c:202] Initializing DRM backend for /dev/dri/card0 (virtio_gpu)
+```
+
+**-vga std QEMU test (serial-vga-std.log)** → DRM driver: **bochs-drm** ✓
+```
+[drm] Found bochs VGA, ID 0xb0c5.
+[drm] Initialized bochs-drm 1.0.0 20130925 for 0000:00:02.0 on minor 0
+[backend/drm/backend.c:202] Initializing DRM backend for /dev/dri/card0 (bochs-drm)
+```
+
+**screen.png**: valid PNG image, 1280 x 800, 8-bit/color RGB, non-interlaced.
+
+## Interpretation for VirtualBox
+
+On real VirtualBox, the kernel would bind **vmwgfx** (CONFIG_DRM_VMWGFX=y is set in config-hardware.frag). The QEMU `-vga std` test validates the same code path shape: a non-virtio, non-simpledrm DRM driver (bochs-drm here, vmwgfx on VirtualBox) initializes /dev/dri/card0 and tinywl's DRM backend starts successfully. The presence of DRM_SIMPLEDRM=y + CONFIG_SYSFB=y + CONFIG_SYSFB_SIMPLEFB=y + CONFIG_FRAMEBUFFER_CONSOLE=y + CONFIG_FB=y provides the simplefb fallback if no dedicated driver binds.
+
+Both QEMU tests passed → VirtualBox graphics path is compatible.
+- virtio-gpu test still passes (no regression)
+- -vga std (bochs-drm) test passes → DRM backend initializes on bochs VGA, analogous to vmwgfx on VirtualBox
+
+---
+
+# Real laptop target — Lenovo IdeaPad 3 15ADA05 (AMD Ryzen, Vega graphics)
+
+First real-hardware target for the Wayland ISO. Likely needed drivers/firmware, **unverified until `lspci -nnk` from that laptop**:
+
+- **Graphics**: `amdgpu` driver + AMD Vega firmware blobs (amdgpu / radeon firmware in `linux-firmware`)
+- **Wi-Fi**: `rtw88` family (Realtek RTL8821CE/RTL8822CE common on this model) + `rtw88` firmware blobs
+- **Touchpad**: AMD I2C controller (`i2c-hid`, `amd-i2c`) + `amd-pinctrl` for GPIO/pinctrl
+- **Audio**: `snd-hda-intel` / `snd-sof-amd-acp` (AMD Audio Coprocessor)
+- **Ethernet**: `rtl8169` or `r8168` (Realtek Gigabit Ethernet)
+
+All marked **"unverified until lspci -nnk from that laptop"** — actual device IDs may differ.

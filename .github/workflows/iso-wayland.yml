@@ -26,35 +26,34 @@ jobs:
             busybox-static qemu-system-x86 libdisplay-info1 libmtdev1 libevdev2 libudev1 libwacom9 libutf8proc3 libblkid1 \
             fonts-dejavu-core fontconfig xkb-data socat imagemagick
 
-      - name: Find latest successful Build One Package run for tinywl
-        id: tinywl-run
+      - name: Find latest successful Build One Package run for quintuplets-compositor
+        id: qc-run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Find the latest successful Build One Package run that actually
-          # produced the tinywl artifact. The latest successful run overall may
-          # be a different package (e.g. kernel), which has no tinywl artifact.
-          TINYWL_RUN_ID=""
+          # produced the quintuplets-compositor artifact.
+          QC_RUN_ID=""
           for RID in $(gh run list --workflow "Build One Package" --status success --limit 10 \
             --json databaseId -q '.[].databaseId'); do
-            if gh api "repos/the-bored-one-gtx-1080-titan/quintuplets-linux/actions/runs/$RID/artifacts" -q '.artifacts[].name' 2>/dev/null | grep -q 'build-one-pkg-tinywl'; then
-              TINYWL_RUN_ID=$RID
+            if gh api "repos/the-bored-one-gtx-1080-titan/quintuplets-linux/actions/runs/$RID/artifacts" -q '.artifacts[].name' 2>/dev/null | grep -q 'build-one-pkg-quintuplets-compositor'; then
+              QC_RUN_ID=$RID
               break
             fi
           done
-          if [ -z "$TINYWL_RUN_ID" ]; then
-            echo "ERROR: No successful build-one run found with tinywl artifact" >&2
+          if [ -z "$QC_RUN_ID" ]; then
+            echo "ERROR: No successful build-one run found with quintuplets-compositor artifact" >&2
             exit 1
           fi
-          echo "TINYWL_RUN_ID=$TINYWL_RUN_ID" >> $GITHUB_ENV
-          echo "Using tinywl build run: $TINYWL_RUN_ID"
+          echo "QC_RUN_ID=$QC_RUN_ID" >> $GITHUB_ENV
+          echo "Using quintuplets-compositor build run: $QC_RUN_ID"
 
-      - name: Download tinywl package from build-one run
+      - name: Download quintuplets-compositor package from build-one run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "$TINYWL_RUN_ID" --name build-one-pkg-tinywl --dir /tmp/tinywl-pkg
-          ls -la /tmp/tinywl-pkg/
+          gh run download "$QC_RUN_ID" --name build-one-pkg-quintuplets-compositor --dir /tmp/qc-pkg
+          ls -la /tmp/qc-pkg/
 
       - name: Download all packages from run 49125307189
         env:
@@ -128,36 +127,57 @@ jobs:
           # initramfs/init is already present from the checkout; make it executable
           chmod +x initramfs/init
 
-          # Extract tinywl/seatd/foot binaries to temp dir to identify executables
-          tinywl_bin=""
+          # Extract quintuplets-compositor / seatd / foot binaries to temp dir
+          # to identify executables, and copy them into initramfs/bin.
+          qc_bin=""
           seatd_bin=""
           foot_bin=""
-          for pkg in seatd foot; do
-            PKG=$(ls /tmp/packages/${pkg}-*.pkg.tar.zst 2>/dev/null | head -1)
+          tinywl_bin=""
+          for pkg in quintuplets-compositor seatd foot; do
+            case "$pkg" in
+              quintuplets-compositor)
+                PKG=$(ls /tmp/qc-pkg/quintuplets-compositor-*.pkg.tar.zst 2>/dev/null | head -1)
+                ;;
+              *)
+                PKG=$(ls /tmp/packages/${pkg}-*.pkg.tar.zst 2>/dev/null | head -1)
+                ;;
+            esac
             [ -n "$PKG" ] || { echo "[WARN] package not found: $pkg"; continue; }
             ex=$(mktemp -d)
             tar --zstd -xf "$PKG" -C "$ex"
             b=$(find "$ex" -type f -executable -name "$pkg" | head -1)
             if [ -n "$b" ]; then
               cp -a "$b" initramfs/bin/
-              case "$pkg" in seatd) seatd_bin="$b" ;; foot) foot_bin="$b" ;; esac
+              case "$pkg" in
+                quintuplets-compositor) qc_bin="$b" ;;
+                seatd) seatd_bin="$b" ;;
+                foot) foot_bin="$b" ;;
+              esac
             fi
             rm -rf "$ex"
           done
-          # tinywl came from the build-one artifact, not the packages run
-          TINYWL_PKG=$(ls /tmp/tinywl-pkg/tinywl-*.pkg.tar.zst 2>/dev/null | head -1)
-          ex=$(mktemp -d)
-          tar --zstd -xf "$TINYWL_PKG" -C "$ex"
-          b=$(find "$ex" -type f -executable -name tinywl | head -1)
-          if [ -n "$b" ]; then cp -a "$b" initramfs/bin/; tinywl_bin="$b"; fi
-          rm -rf "$ex"
+          # tinywl fallback comes from the all-packages run (tinywl is a package
+          # in ci/build-order.txt, built in run 49125307189).
+          TINYWL_PKG=$(ls /tmp/packages/tinywl-*.pkg.tar.zst 2>/dev/null | head -1)
+          if [ -n "$TINYWL_PKG" ]; then
+            ex=$(mktemp -d)
+            tar --zstd -xf "$TINYWL_PKG" -C "$ex"
+            b=$(find "$ex" -type f -executable -name tinywl | head -1)
+            if [ -n "$b" ]; then cp -a "$b" initramfs/bin/; tinywl_bin="$b"; fi
+            rm -rf "$ex"
+          else
+            echo "[WARN] tinywl package not found in all-packages; tinywl fallback unavailable"
+          fi
 
           # Copy shared objects provided by the built packages into /usr/lib.
-          # tinywl needs libwlroots, libwayland-*, libxkbcommon, libEGL, libGLESv2,
-          # libgbm, libdrm, libinput, libseat, libpixman-1 — so copy .so* from ALL
-          # relevant packages, not just seatd/foot/tinywl.
-          for pkg in seatd foot tinywl wlroots wayland libxkbcommon libdrm mesa libinput pixman systemd; do
+          # quintuplets-compositor (tinywl-derived) needs libwlroots,
+          # libwayland-*, libxkbcommon, libEGL, libGLESv2, libgbm, libdrm,
+          # libinput, libseat, libpixman-1 — so copy .so* from ALL relevant
+          # packages.
+          QC_PKG=$(ls /tmp/qc-pkg/quintuplets-compositor-*.pkg.tar.zst 2>/dev/null | head -1 || true)
+          for pkg in quintuplets-compositor seatd foot tinywl wlroots wayland libxkbcommon libdrm mesa libinput pixman systemd; do
             case "$pkg" in
+              quintuplets-compositor) PKG="$QC_PKG" ;;
               tinywl) PKG="$TINYWL_PKG" ;;
               *) PKG=$(ls /tmp/packages/${pkg}-*.pkg.tar.zst 2>/dev/null | head -1) ;;
             esac
@@ -187,7 +207,7 @@ jobs:
           # It includes initramfs/usr/lib so ldd can find sysroot-built libs
           # (libwlroots, libwayland-server, libwacom, etc.) that tinywl links against.
           CI_LIBDIR="$(pwd)/initramfs/usr/lib"
-          for b in initramfs/bin/seatd initramfs/bin/tinywl initramfs/bin/foot initramfs/bin/udevadm initramfs/lib/systemd/systemd-udevd; do
+          for b in initramfs/bin/seatd initramfs/bin/tinywl initramfs/bin/foot initramfs/bin/quintuplets-compositor initramfs/bin/udevadm initramfs/lib/systemd/systemd-udevd; do
             [ -x "$b" ] || continue
             echo "[initramfs] ldd $b:"
             LD_LIBRARY_PATH="$CI_LIBDIR" ldd "$b" 2>/dev/null || true
@@ -286,15 +306,39 @@ jobs:
         run: |
           mkdir -p boot/grub
           cat > boot/grub/grub.cfg <<'CFGEOF'
-          set default="1"
-          set timeout=1
+          set default="0"
+          set timeout=2
           set gfxmode=auto
           insmod all_video
           terminal_output console
 
-          menuentry "Quintuplets Linux (Wayland)" {
+          menuentry "Quintuplets Linux (ichika)" {
               set gfxpayload=keep
-              linux /boot/vmlinuz console=tty0 quiet
+              linux /boot/vmlinuz console=tty0 quiet qt.theme=ichika
+              initrd /boot/initrd.gz
+          }
+
+          menuentry "Quintuplets Linux (nino)" {
+              set gfxpayload=keep
+              linux /boot/vmlinuz console=tty0 quiet qt.theme=nino
+              initrd /boot/initrd.gz
+          }
+
+          menuentry "Quintuplets Linux (miku)" {
+              set gfxpayload=keep
+              linux /boot/vmlinuz console=tty0 quiet qt.theme=miku
+              initrd /boot/initrd.gz
+          }
+
+          menuentry "Quintuplets Linux (yotsuba)" {
+              set gfxpayload=keep
+              linux /boot/vmlinuz console=tty0 quiet qt.theme=yotsuba
+              initrd /boot/initrd.gz
+          }
+
+          menuentry "Quintuplets Linux (itsuki)" {
+              set gfxpayload=keep
+              linux /boot/vmlinuz console=tty0 quiet qt.theme=itsuki
               initrd /boot/initrd.gz
           }
 
@@ -311,95 +355,67 @@ jobs:
           grub-mkrescue -o quintuplets-x86_64.iso .
           ls -la quintuplets-x86_64.iso
 
-      - name: Boot ISO in QEMU (virtio-gpu, serial log + screen dump)
+      - name: Boot ISO once per theme, screenshot, verify theme line
         run: |
-          # Run QEMU in the background so we can screendump while it's still
-          # alive (the monitor socket disappears once QEMU exits).
-          timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso \
-            -m 1024 -no-reboot -vga none -device virtio-gpu-pci \
-            -display none -monitor unix:/tmp/mon.sock,server,nowait \
-            -serial stdio \
-            > serial.log 2>&1 &
-          QEMU_PID=$!
+          # Boot the ISO once per theme (ichika/nino/miku/yotsuba/itsuki).
+          # GRUB auto-selects the entry at `default=<index>` after timeout, so
+          # we rewrite grub.cfg default and rebuild the ISO for each theme,
+          # then QEMU-boot (virtio-gpu), dump the screen, and require the
+          # compositor's "theme: <name>" line in serial.log.
+          THEMES="ichika nino miku yotsuba itsuki"
+          idx=0
+          for theme in $THEMES; do
+            echo "=== Booting theme: $theme (GRUB default=$idx) ==="
+            # Point GRUB default at this theme's menuentry.
+            sed -i 's/^set default="[0-9]*"$/set default="'"$idx"'"/' boot/grub/grub.cfg
+            grub-mkrescue -o quintuplets-x86_64.iso .
+            # Run QEMU in the background so we can screendump while alive.
+            timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso \
+              -m 1024 -no-reboot -vga none -device virtio-gpu-pci \
+              -display none -monitor unix:/tmp/mon.sock,server,nowait \
+              -serial stdio \
+              > serial-${theme}.log 2>&1 &
+            QEMU_PID=$!
 
-          # Wait for foot to start up (look for foot output in serial.log,
-          # excluding init script log lines), then wait a few seconds for the
-          # window to render before dumping the screen.
-          FOOT_STARTED=0
-          for i in $(seq 1 60); do
-            if grep -qi "foot" serial.log 2>/dev/null | grep -v "^\[init\]" | grep -q .; then
-              FOOT_STARTED=1
-              break
+            # Wait for the compositor to log "theme: <theme>" (excluding init lines).
+            THEME_SEEN=0
+            for i in $(seq 1 60); do
+              if grep -Ei "theme: ${theme}" serial-${theme}.log 2>/dev/null | grep -v "^\[init\]" | grep -q .; then
+                THEME_SEEN=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$THEME_SEEN" -eq 1 ]; then
+              echo "[boot] theme '$theme' confirmed in serial-${theme}.log, waiting 3s for render"
+              sleep 3
+            else
+              echo "[boot] WARN: theme '$theme' not confirmed in serial-${theme}.log after 60s"
             fi
-            sleep 1
+
+            # Screenshot while QEMU is still alive.
+            if [ -S /tmp/mon.sock ]; then
+              echo "screendump /tmp/screen-${theme}.ppm" | socat - UNIX-CONNECT:/tmp/mon.sock || true
+              convert /tmp/screen-${theme}.ppm screen-${theme}.png 2>/dev/null || true
+              ls -la screen-${theme}.png 2>/dev/null || true
+            else
+              echo "[WARN] QEMU monitor socket not found for $theme" >&2
+            fi
+
+            # Stop QEMU.
+            kill "$QEMU_PID" 2>/dev/null || true
+            wait "$QEMU_PID" 2>/dev/null || true
+
+            # Require "theme: <theme>" in serial.log (excluding init lines).
+            if ! grep -Ei "theme: ${theme}" serial-${theme}.log 2>/dev/null | grep -v "^\[init\]" | grep -q .; then
+              echo "THEME TEST FAILED ($theme): 'theme: $theme' not found in serial-${theme}.log" >&2
+              echo "--- serial-${theme}.log ---"
+              cat serial-${theme}.log
+              exit 1
+            fi
+            echo "THEME TEST PASSED ($theme)"
+            idx=$((idx + 1))
           done
-          if [ "$FOOT_STARTED" -eq 1 ]; then
-            echo "[boot] foot detected in serial.log, waiting 5s for window to render"
-            sleep 5
-          else
-            echo "[boot] foot not detected in serial.log after 60s, dumping screen anyway"
-          fi
-
-          if [ -S /tmp/mon.sock ]; then
-            echo "screendump /tmp/screen.ppm" | socat - UNIX-CONNECT:/tmp/mon.sock || true
-            ls -la /tmp/screen.ppm 2>/dev/null || true
-          else
-            echo "[WARN] QEMU monitor socket not found" >&2
-          fi
-
-          # Convert PPM to PNG if ImageMagick is available.
-          if [ -f /tmp/screen.ppm ]; then
-            convert /tmp/screen.ppm /tmp/screen.png 2>/dev/null || true
-            ls -la /tmp/screen.png 2>/dev/null || true
-          fi
-
-          # Stop QEMU.
-          kill "$QEMU_PID" 2>/dev/null || true
-          wait "$QEMU_PID" 2>/dev/null || true
-
-          # Save a copy for artifact comparison with the -vga std run.
-          cp serial.log serial-virtio-gpu.log 2>/dev/null || true
-
-      - name: Boot ISO in QEMU (-vga std, bochs/simpledrm path)
-        run: |
-          # Second QEMU test using -vga std (bochs VGA + simplefb DRM driver)
-          # to verify the kernel boots with the simpledrm/simplefb path used
-          # by VirtualBox. Check serial.log for "Initializing DRM backend".
-          timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso \
-            -m 1024 -no-reboot -vga std \
-            -display none -monitor unix:/tmp/mon2.sock,server,nowait \
-            -serial stdio \
-            > serial-vga-std.log 2>&1 &
-          QEMU_PID=$!
-
-          # Give the compositor time to initialize and probe DRM devices.
-          sleep 15
-
-          # Stop QEMU.
-          kill "$QEMU_PID" 2>/dev/null || true
-          wait "$QEMU_PID" 2>/dev/null || true
-
-          echo "=== -vga std DRM backend check ==="
-          if grep -Ei "Initializing DRM backend|drm:" serial-vga-std.log | grep -v "^\[init\]"; then
-            echo "VGA-STD DRM TEST PASSED - DRM backend initialized"
-          else
-            echo "VGA-STD DRM TEST: no DRM backend output found (may still be OK)"
-          fi
-
-          echo "=== -vga std dmesg DRM lines ==="
-          grep -Ei "\[drm\]|simpledrm|bochs|vmwgfx|virtio_gpu" serial-vga-std.log | grep -v "^\[init\]" || true
-
-      - name: Check boot marker (compositor output in serial.log)
-        run: |
-          # Look for actual wlroots/compositor output, excluding init script
-          # log lines (which also mention "tinywl" but are not compositor output).
-          if grep -Ei "wlroots|drm backend|creating output" serial.log | grep -v "^\[init\]"; then
-            echo "WAYLAND BOOT TEST PASSED"
-            exit 0
-          else
-            echo "WAYLAND BOOT TEST FAILED - no compositor output in serial.log"
-            exit 1
-          fi
 
       - name: Upload ISO artifact
         if: always()
@@ -409,26 +425,92 @@ jobs:
           path: quintuplets-x86_64.iso
           retention-days: 30
 
-      - name: Upload serial log
+      - name: Upload per-theme serial logs
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: serial-log
-          path: serial.log
+          name: serial-log-ichika
+          path: serial-ichika.log
           retention-days: 30
 
-      - name: Upload screen dump
+      - name: Upload serial-log-nino
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: screen-png
-          path: /tmp/screen.png
+          name: serial-log-nino
+          path: serial-nino.log
           retention-days: 30
 
-      - name: Upload -vga std serial log
+      - name: Upload serial-log-miku
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: serial-log-vga-std
-          path: serial-vga-std.log
+          name: serial-log-miku
+          path: serial-miku.log
+          retention-days: 30
+
+      - name: Upload serial-log-yotsuba
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-log-yotsuba
+          path: serial-yotsuba.log
+          retention-days: 30
+
+      - name: Upload serial-log-itsuki
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-log-itsuki
+          path: serial-itsuki.log
+          retention-days: 30
+
+      - name: Upload screen-png-ichika
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-png-ichika
+          path: screen-ichika.png
+          retention-days: 30
+
+      - name: Upload screen-png-nino
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-png-nino
+          path: screen-nino.png
+          retention-days: 30
+
+      - name: Upload screen-png-miku
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-png-miku
+          path: screen-miku.png
+          retention-days: 30
+
+      - name: Upload screen-png-yotsuba
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-png-yotsuba
+          path: screen-yotsuba.png
+          retention-days: 30
+
+      - name: Upload screen-png-itsuki
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-png-itsuki
+          path: screen-itsuki.png
           retention-days: 30

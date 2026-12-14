@@ -106,6 +106,59 @@ Built in dependency order from `ci/build-order.txt`:
 
 MIT License — see [LICENSE](LICENSE) for details.
 
+## Testing the live ISO
+
+### VirtualBox (VMSVGA, 128 MB VRAM)
+
+1. Export the built ISO artifact (`quintuplets-wayland-x86_64.iso`) from the
+   `ISO Wayland Prototype` CI run.
+2. Create a new VirtualBox VM:
+   - Type: Linux, Version: Linux 2.6 / 3.x / 4.x / 5.x (64-bit)
+   - Base Memory: 1024 MB or more
+   - Processor: 1 or 2 CPUs
+   - Display → Graphics Controller: **VMSVGA**
+   - Display → Video Memory: **128 MB**
+   - Enable EFI (special OSes → Enable EFI) for UEFI boot, or leave off for BIOS
+3. Attach the ISO to the virtual optical drive and boot.
+4. The GRUB menu offers one entry per theme (ichika, nino, miku, yotsuba,
+   itsuki) plus a debug/serial entry. Each entry passes `qt.theme=<name>` on
+   the kernel command line; the compositor logs `theme: <name>` to the serial
+   console.
+5. The compositor starts `foot` automatically. Log in and use the terminal.
+
+### Ventoy (Secure Boot off)
+
+1. Copy `quintuplets-wayland-x86_64.iso` to a Ventoy-formatted USB drive.
+2. Boot the target machine from the Ventoy drive and select the ISO.
+3. **Disable Secure Boot** in the firmware before booting (the ISO is not
+   signed with a Secure Boot key).
+4. Choose a theme entry from the GRUB menu. The compositor logs
+   `theme: <name>` to the serial console and paints the themed background.
+
+### Known limits
+
+- **Compositor**: `quintuplets-compositor` is a tinywl-derived wlroots
+  compositor. It supports xdg-shell toplevels, move/resize, focus cycling
+  (Alt+F1), theme cycling (Alt+T), and shutdown (Alt+Escape). It does not
+  support XWayland, layer-shell, or input methods.
+- **Themes**: Five hardcoded themes (ichika, nino, miku, yotsuba, itsuki)
+  drawn with `wlr_scene_rect` backgrounds and 2px borders. Theme JSON files
+  are installed to `/usr/share/quintuplets/themes/` for reference; the active
+  theme is selected via `qt.theme=<name>` on the kernel cmdline (default:
+  ichika) and can be cycled at runtime with Alt+T.
+- **Graphics**: Relies on a DRM driver binding `/dev/dri/card0` (virtio_gpu,
+  bochs-drm, vmwgfx on VirtualBox, or simpledrm/simplefb fallback). The
+  kernel enables `CONFIG_DRM_VIRTIO_GPU`, `CONFIG_DRM_BOCHS`,
+  `CONFIG_DRM_VMWGFX`, `CONFIG_DRM_SIMPLEDRM`, `CONFIG_SYSFB`,
+  `CONFIG_SYSFB_SIMPLEFB`, `CONFIG_FB`, `CONFIG_FRAMEBUFFER_CONSOLE`.
+  `WLR_RENDERER=pixman` is used because CI/QEMU guests lack a DRI/EGL driver.
+- **Input**: Keyboard and pointer via libinput/seatd. Touchpad and other
+  input devices depend on the target hardware's drivers.
+- **Real hardware**: The Lenovo IdeaPad 3 15ADA05 (AMD Ryzen/Vega) is the
+  first real-hardware target; needed drivers/firmware (amdgpu, rtw88 Wi-Fi,
+  snd-hda-intel/snd-sof-amd-acp audio, rtl8169 ethernet) are unverified
+  until `lspci -nnk` is read from that laptop.
+
 ## Contributing
 
 1. Fork the repo

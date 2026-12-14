@@ -32,6 +32,7 @@ executable('quintuplets-compositor',
     libinput_dep,
     seat_dep
   ],
+  c_args: ['-DWLR_USE_UNSTABLE'],
   install: true,
   install_dir: '/usr/bin'
 )

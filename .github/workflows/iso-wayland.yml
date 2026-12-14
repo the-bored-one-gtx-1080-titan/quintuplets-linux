@@ -314,31 +314,31 @@ jobs:
 
           menuentry "Quintuplets Linux (ichika)" {
               set gfxpayload=keep
-              linux /boot/vmlinuz console=tty0 quiet qt.theme=ichika
+              linux /boot/vmlinuz console=tty0 console=ttyS0,115200 quiet qt.theme=ichika
               initrd /boot/initrd.gz
           }
 
           menuentry "Quintuplets Linux (nino)" {
               set gfxpayload=keep
-              linux /boot/vmlinuz console=tty0 quiet qt.theme=nino
+              linux /boot/vmlinuz console=tty0 console=ttyS0,115200 quiet qt.theme=nino
               initrd /boot/initrd.gz
           }
 
           menuentry "Quintuplets Linux (miku)" {
               set gfxpayload=keep
-              linux /boot/vmlinuz console=tty0 quiet qt.theme=miku
+              linux /boot/vmlinuz console=tty0 console=ttyS0,115200 quiet qt.theme=miku
               initrd /boot/initrd.gz
           }
 
           menuentry "Quintuplets Linux (yotsuba)" {
               set gfxpayload=keep
-              linux /boot/vmlinuz console=tty0 quiet qt.theme=yotsuba
+              linux /boot/vmlinuz console=tty0 console=ttyS0,115200 quiet qt.theme=yotsuba
               initrd /boot/initrd.gz
           }
 
           menuentry "Quintuplets Linux (itsuki)" {
               set gfxpayload=keep
-              linux /boot/vmlinuz console=tty0 quiet qt.theme=itsuki
+              linux /boot/vmlinuz console=tty0 console=ttyS0,115200 quiet qt.theme=itsuki
               initrd /boot/initrd.gz
           }
 

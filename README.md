@@ -115,7 +115,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 2. Create a new VirtualBox VM:
    - Type: Linux, Version: Linux 2.6 / 3.x / 4.x / 5.x (64-bit)
    - Base Memory: 1024 MB or more
-   - Processor: 1 or 2 CPUs
+   - Processor: **1 or 2 CPUs** (VirtualBox defaults to KVM paravirtualization; if the VM hangs after the kernel entry line, set System → Processor to 1–2 CPUs and Paravirtualization to **None**)
    - Display → Graphics Controller: **VMSVGA**
    - Display → Video Memory: **128 MB**
    - Enable EFI (special OSes → Enable EFI) for UEFI boot, or leave off for BIOS

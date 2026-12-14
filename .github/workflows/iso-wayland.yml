@@ -68,25 +68,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Replace the old kernel in /tmp/packages with the freshly built one
-          # from the latest Build One Package run (kernel).
-          RUN_ID=$(gh run list --workflow "Build One Package" --status success \
-            --json databaseId -q '.[0].databaseId')
+          # Find the latest successful Build One Package run that actually
+          # produced the kernel artifact.
+          RUN_ID=""
+          for RID in $(gh run list --workflow "Build One Package" --status success \
+            --json databaseId -q '.[].databaseId'); do
+            if gh api "repos/the-bored-one-gtx-1080-titan/quintuplets-linux/actions/runs/$RID/artifacts" -q '.artifacts[].name' 2>/dev/null | grep -q 'build-one-pkg-kernel'; then
+              RUN_ID=$RID
+              break
+            fi
+          done
           if [ -z "$RUN_ID" ]; then
-            # Fallback: latest successful build-one run of any package
-            RUN_ID=$(gh run list --workflow "Build One Package" --status success \
-              --json databaseId -q '.[0].databaseId')
-          fi
-          echo "Using kernel build run: $RUN_ID"
-          mkdir -p /tmp/kernel-pkg
-          gh run download "$RUN_ID" --name build-one-pkg-kernel --dir /tmp/kernel-pkg
-          ls -la /tmp/kernel-pkg/
-          KERNEL_NEW=$(ls /tmp/kernel-pkg/linux-*.pkg.tar.zst 2>/dev/null | head -1)
-          if [ -n "$KERNEL_NEW" ]; then
-            cp "$KERNEL_NEW" /tmp/packages/
-            echo "[kernel] replaced with freshly built kernel: $(basename "$KERNEL_NEW")"
+            echo "[kernel] WARN: no successful build-one run found with kernel artifact, using old kernel from 49125307189"
           else
-            echo "[kernel] WARN: no kernel-*.pkg.tar.zst found in build-one artifact, using old kernel from 49125307189"
+            echo "Using kernel build run: $RUN_ID"
+            mkdir -p /tmp/kernel-pkg
+            gh run download "$RUN_ID" --name build-one-pkg-kernel --dir /tmp/kernel-pkg
+            ls -la /tmp/kernel-pkg/
+            KERNEL_NEW=$(ls /tmp/kernel-pkg/linux-*.pkg.tar.zst 2>/dev/null | head -1)
+            if [ -n "$KERNEL_NEW" ]; then
+              cp "$KERNEL_NEW" /tmp/packages/
+              echo "[kernel] replaced with freshly built kernel: $(basename "$KERNEL_NEW")"
+            else
+              echo "[kernel] WARN: no kernel-*.pkg.tar.zst found in build-one artifact, using old kernel from 49125307189"
+            fi
           fi
           ls -la /tmp/packages/
 

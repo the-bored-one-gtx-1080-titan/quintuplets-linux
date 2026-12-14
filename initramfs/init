@@ -25,6 +25,10 @@ chmod 0700 /run/user
 export PATH=/bin:/usr/bin
 export LD_LIBRARY_PATH=/lib:/usr/lib
 export XDG_RUNTIME_DIR=/run/user
+export SHELL=/bin/sh
+export TERM=xterm-256color
+mkdir -p /root
+export HOME=/root
 
 # 3. Start seatd (DRM seat management) in the background
 log "starting seatd"

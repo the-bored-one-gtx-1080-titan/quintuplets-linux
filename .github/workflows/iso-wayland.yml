@@ -23,7 +23,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools \
-            busybox-static qemu-system-x86 libdisplay-info1 libmtdev1 libevdev2 libudev1 libwacom9 \
+            busybox-static qemu-system-x86 libdisplay-info1 libmtdev1 libevdev2 libudev1 libwacom9 libutf8proc3 \
             fonts-dejavu-core fontconfig xkb-data socat imagemagick
 
       - name: Find latest successful Build One Package run for tinywl
@@ -158,6 +158,31 @@ jobs:
           find initramfs/usr/lib -name '*.so*' -exec cp -a -L {} initramfs/lib/ \; 2>/dev/null || true
           echo "[initramfs] copied all sysroot .so* into initramfs/lib/"
 
+          # --- Verify no unresolved shared libraries in the initramfs ---
+          # Run ldd on every ELF binary and shared library in the initramfs.
+          # Fail the job if any line contains "not found" (print them all first).
+          echo "[initramfs] verifying no unresolved shared libraries..."
+          CI_LIBDIR="$(pwd)/initramfs"
+          UNRESOLVED_FILE="$(mktemp)"
+          find initramfs -type f \( -name '*.so*' -o -perm -u+x \) | while read -r f; do
+            case "$f" in
+              initramfs/proc/*|initramfs/sys/*|initramfs/dev/*) continue ;;
+            esac
+            out=$(LD_LIBRARY_PATH="$CI_LIBDIR/lib:$CI_LIBDIR/usr/lib:/lib:/usr/lib" ldd "$f" 2>/dev/null || true)
+            if echo "$out" | grep -q "not found"; then
+              echo "[initramfs] UNRESOLVED in $f:"
+              echo "$out" | grep "not found"
+              echo "$f" >> "$UNRESOLVED_FILE"
+            fi
+          done
+          if [ -s "$UNRESOLVED_FILE" ]; then
+            echo "[initramfs] ERROR: unresolved shared libraries found above — install missing runtime libs via apt on CI and re-run." >&2
+            rm -f "$UNRESOLVED_FILE"
+            exit 1
+          fi
+          rm -f "$UNRESOLVED_FILE"
+          echo "[initramfs] all shared libraries resolved"
+
           # --- fonts / fontconfig / xkb data (needed by pixman renderer + tinywl) ---
           # Copy DejaVu fonts, fontconfig config, and XKB data from the CI system
           # into the initramfs so tinywl can render text / open outputs at boot.
@@ -218,8 +243,24 @@ jobs:
             > serial.log 2>&1 &
           QEMU_PID=$!
 
-          # Give the compositor a moment to start, then dump the screen.
-          sleep 20
+          # Wait for foot to start up (look for foot output in serial.log,
+          # excluding init script log lines), then wait a few seconds for the
+          # window to render before dumping the screen.
+          FOOT_STARTED=0
+          for i in $(seq 1 60); do
+            if grep -qi "foot" serial.log 2>/dev/null | grep -v "^\[init\]" | grep -q .; then
+              FOOT_STARTED=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$FOOT_STARTED" -eq 1 ]; then
+            echo "[boot] foot detected in serial.log, waiting 5s for window to render"
+            sleep 5
+          else
+            echo "[boot] foot not detected in serial.log after 60s, dumping screen anyway"
+          fi
+
           if [ -S /tmp/mon.sock ]; then
             echo "screendump /tmp/screen.ppm" | socat - UNIX-CONNECT:/tmp/mon.sock || true
             ls -la /tmp/screen.ppm 2>/dev/null || true
@@ -253,7 +294,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: quintuplets-x86_64.iso
+          name: quintuplets-wayland-x86_64.iso
           path: quintuplets-x86_64.iso
           retention-days: 30
 

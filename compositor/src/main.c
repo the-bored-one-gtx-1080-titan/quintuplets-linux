@@ -295,7 +295,7 @@ static void focus_toplevel(struct tinywl_toplevel *toplevel, struct wlr_surface 
 		qt_toplevel_update_border(t);
 	}
 
-	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
+	struct wlr_keyboard *wlr_keyboard = wlr_seat_get_keyboard(seat);
 	/* Move the toplevel to the front */
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	wl_list_remove(&toplevel->link);
@@ -307,11 +307,18 @@ static void focus_toplevel(struct tinywl_toplevel *toplevel, struct wlr_surface 
 	 * track of this and automatically send key events to the appropriate
 	 * clients without additional work on your part.
 	 */
-	if (keyboard != NULL) {
-		wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface,
-			keyboard->wlr_keyboard->keycodes,
-			keyboard->wlr_keyboard->num_keycodes,
-			&keyboard->wlr_keyboard->modifiers);
+	if (wlr_keyboard != NULL) {
+		struct tinywl_keyboard *keyboard;
+		wl_list_for_each(keyboard, &server->keyboards, link) {
+			if (keyboard->wlr_keyboard == wlr_keyboard) {
+				wlr_seat_keyboard_notify_enter(seat,
+					toplevel->xdg_toplevel->base->surface,
+					keyboard->wlr_keyboard->keycodes,
+					keyboard->wlr_keyboard->num_keycodes,
+					&keyboard->wlr_keyboard->modifiers);
+				break;
+			}
+		}
 	}
 }
 
@@ -802,7 +809,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	output->server = server;
 
 	/* Background rect for this output, colored with the current theme bg. */
-	output->bg_rect = wlr_scene_rect_create(server->scene->tree, 1, 1,
+	output->bg_rect = wlr_scene_rect_create(&server->scene->tree, 1, 1,
 		(const float[4]){0.12, 0.10, 0.08, 1.0});
 	qt_output_update_bg(output);
 
@@ -843,7 +850,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 
 	/* Create the 2px border rect for this toplevel. */
 	const struct qt_theme *t = qt_current_theme(toplevel->server);
-	toplevel->border_rect = wlr_scene_rect_create(toplevel->server->scene->tree, 1, 1,
+	toplevel->border_rect = wlr_scene_rect_create(&toplevel->server->scene->tree, 1, 1,
 		(const float[4]){t->border_r, t->border_g, t->border_b, t->border_a});
 	qt_toplevel_update_border(toplevel);
 	wlr_scene_node_place_below(&toplevel->border_rect->node, &toplevel->scene_tree->node);

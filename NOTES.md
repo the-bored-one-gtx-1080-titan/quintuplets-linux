@@ -402,3 +402,17 @@ On real VirtualBox, the kernel would bind **vmwgfx** (CONFIG_DRM_VMWGFX=y is set
 Both QEMU tests passed → VirtualBox graphics path is compatible.
 - virtio-gpu test still passes (no regression)
 - -vga std (bochs-drm) test passes → DRM backend initializes on bochs VGA, analogous to vmwgfx on VirtualBox
+
+---
+
+# Real laptop target — Lenovo IdeaPad 3 15ADA05 (AMD Ryzen, Vega graphics)
+
+First real-hardware target for the Wayland ISO. Likely needed drivers/firmware, **unverified until `lspci -nnk` from that laptop**:
+
+- **Graphics**: `amdgpu` driver + AMD Vega firmware blobs (amdgpu / radeon firmware in `linux-firmware`)
+- **Wi-Fi**: `rtw88` family (Realtek RTL8821CE/RTL8822CE common on this model) + `rtw88` firmware blobs
+- **Touchpad**: AMD I2C controller (`i2c-hid`, `amd-i2c`) + `amd-pinctrl` for GPIO/pinctrl
+- **Audio**: `snd-hda-intel` / `snd-sof-amd-acp` (AMD Audio Coprocessor)
+- **Ethernet**: `rtl8169` or `r8168` (Realtek Gigabit Ethernet)
+
+All marked **"unverified until lspci -nnk from that laptop"** — actual device IDs may differ.

@@ -373,6 +373,7 @@ jobs:
             echo "=== Booting theme: $theme (GRUB default=$idx) ==="
             # Point GRUB default at this theme's menuentry.
             sed -i 's/^set default="[0-9]*"$/set default="'"$idx"'"/' boot/grub/grub.cfg
+            rm -f quintuplets-x86_64.iso
             grub-mkrescue -o quintuplets-x86_64.iso .
             # Run QEMU in the background so we can screendump while alive.
             timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso \

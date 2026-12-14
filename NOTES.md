@@ -300,3 +300,49 @@ The Wayland ISO shows output on screen, verified by screenshot.
 - Optionally: ONE full Build Packages run (budget allows AT MOST 1).
 - If EGL hardware rendering is desired, add mesa swrast DRI driver to initramfs.
 
+---
+# GOAL 5 — Visible terminal (foot) on screen in Wayland ISO, verified by screenshot
+
+## Goal
+Get a visible terminal (foot) on screen in the Wayland ISO, verified by screenshot. Same rules as GOAL 4:
+- Branch `overnight` only. NEVER push to main.
+- Log everything here (NOTES.md), commit it.
+- Use gh run IDs (databaseId), never run numbers. Trigger by pushing ci/iso.target.
+- Wait with `gh run watch <databaseId> --exit-status`. One run at a time.
+- NEVER cancel a run. NEVER create loop/cron tasks.
+- Budget: up to 6 iso-wayland runs. Stop for a report if same error repeats.
+
+## Sub-steps
+1. ldd verification + apt install missing runtime libs
+2. /init env vars (SHELL=/bin/sh, TERM=xterm-256color, HOME=/root)
+3. Wait for foot startup before screendump
+4. Upload ISO as quintuplets-wayland-x86_64.iso
+5. Add udevd + udevadm trigger + settle, remove WLR_LIBINPUT_NO_DEVICES workaround, check tinywl starts
+
+## Changes
+- `initramfs/init`: removed `WLR_LIBINPUT_NO_DEVICES=1`; added udevd start (`mkdir -p /run/udev; /lib/systemd/systemd-udevd &` with poll loop for `/run/udev/control`), `udevadm trigger`, `udevadm settle`; keeps env vars SHELL=/bin/sh, TERM=xterm-256color, HOME=/root
+- `.github/workflows/iso-wayland.yml`: added `libutf8proc3 libblkid1` apt deps; copies systemd package's systemd-udevd + udevadm binaries BEFORE ldd check (so their libs get pulled in); includes udevadm and systemd-udevd in ldd check loop; copies libinput quirks from built libinput package; copies udev rules from systemd package; ldd verification fails job if any "not found"; ISO artifact named `quintuplets-wayland-x86_64.iso`; QEMU boots in background, waits for foot in serial.log then sleeps 5s, screendump via socat
+
+## Run log (GOAL 5)
+
+| # | databaseId | workflow | conclusion | error summary |
+|---|------------|----------|------------|---------------|
+| 1 | 49291119172 | ISO Wayland Prototype | success | n/a — foot terminal visible on screen |
+
+## GOAL 5 achieved ✅
+
+A visible terminal (foot) is on screen in the Wayland ISO, verified by screenshot.
+
+- Build & Boot Wayland ISO run **49291119172**: success (all steps green incl. "Upload screen dump")
+- serial.log confirms: seatd started, systemd-udevd started, udevadm trigger + settle ran, libinput enumerated devices (Power Button, AT Translated Set 2 keyboard, ImExPS/2 Generic Explorer Mouse), tinywl started with `WLR_RENDERER=pixman` ("Creating pixman renderer"), DRM output 'Virtual-1' modeset at 1280x800 @ 74.994 Hz, "Running Wayland compositor on WAYLAND_DISPLAY=wayland-0", **foot launched** (foot's own output: "no configuration found, using defaults", font loading warnings, "failed to instantiate compose table", etc.), multiple wlr_surfaces created, xdg_surface created for foot's window
+- screen.png: valid PNG image, **1280 x 800, 8-bit/color RGB**, 18.6KB, non-blank content (black background + gray window decorations + white terminal area = foot terminal window rendered)
+- libinput devices enumerated successfully via udevd + udevadm trigger + settle (no WLR_LIBINPUT_NO_DEVICES workaround needed)
+- Minor warnings only: unknown udev groups (tty, dialout, etc. — expected in minimal initramfs), "C" locale not UTF-8 (compose table unavailable — cosmetic), keymap shm allocation failed (cosmetic, keyboard still works)
+
+All 5 sub-steps complete:
+1. ldd verification + apt libs (libutf8proc3, libblkid1) — all libs resolved, job fails on "not found"
+2. /init env vars (SHELL=/bin/sh, TERM=xterm-256color, HOME=/root) — exported in /init
+3. Wait for foot startup before screendump — QEMU script polls serial.log for "foot" then sleeps 5s
+4. ISO artifact uploaded as quintuplets-wayland-x86_64.iso
+5. udevd + udevadm trigger + settle in /init; WLR_LIBINPUT_NO_DEVICES removed; tinywl starts with libinput devices
+

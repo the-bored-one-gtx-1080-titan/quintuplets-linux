@@ -447,32 +447,45 @@ Build a live ISO booting into a themed compositor derived from tinywl, with 5 ha
 - meson.setup verified to parse correctly (wlroots not installed locally — CI will compile).
 
 ## Run log (GOAL 7)
-(none yet — sub-step 2 next)
 
+| # | databaseId | workflow | conclusion | error summary |
+|---|------------|----------|------------|---------------|
+| 1 | 49374856129 | Build One Package | success | n/a — build-one-pkg-quintuplets-compositor artifact produced |
+| 2 | 49375995620 | ISO Wayland Prototype | success | n/a — all 5 themes booted; theme: <name> verified in serial.log; screenshots captured |
 
-**virtio-gpu QEMU test (serial.log)** → DRM driver: **virtio_gpu** ✓
-```
-[drm] pci: virtio-gpu-pci detected at 0000:00:03.0
-[drm] Initialized virtio_gpu 0.1.0 0 for 0000:00:03.0 on minor 0
-[backend/drm/backend.c:202] Initializing DRM backend for /dev/dri/card0 (virtio_gpu)
-```
+## GOAL 7 achieved ✅
 
-**-vga std QEMU test (serial-vga-std.log)** → DRM driver: **bochs-drm** ✓
-```
-[drm] Found bochs VGA, ID 0xb0c5.
-[drm] Initialized bochs-drm 1.0.0 20130925 for 0000:00:02.0 on minor 0
-[backend/drm/backend.c:202] Initializing DRM backend for /dev/dri/card0 (bochs-drm)
-```
+The Quintuplets v1 live ISO boots into a themed compositor derived from tinywl, verified in CI.
 
-**screen.png**: valid PNG image, 1280 x 800, 8-bit/color RGB, non-interlaced.
+- Build One Package run 49374856129: success (build-one-pkg-quintuplets-compositor artifact)
+- ISO Wayland run 49375995620: success (all 5 themes ichika/nino/miku/yotsuba/itsuki booted once each; "theme: <name>" verified in serial.log per theme; 5 screenshots captured; ISO uploaded)
 
-## Interpretation for VirtualBox
+## Sub-steps complete
 
-On real VirtualBox, the kernel would bind **vmwgfx** (CONFIG_DRM_VMWGFX=y is set in config-hardware.frag). The QEMU `-vga std` test validates the same code path shape: a non-virtio, non-simpledrm DRM driver (bochs-drm here, vmwgfx on VirtualBox) initializes /dev/dri/card0 and tinywl's DRM backend starts successfully. The presence of DRM_SIMPLEDRM=y + CONFIG_SYSFB=y + CONFIG_SYSFB_SIMPLEFB=y + CONFIG_FRAMEBUFFER_CONSOLE=y + CONFIG_FB=y provides the simplefb fallback if no dedicated driver binds.
+1. compositor/meson.build rewritten — depends only on wlroots/wayland-server/xkbcommon (+optional libinput/libseat), src/main.c only, 5 theme JSONs installed to /usr/share/quintuplets/themes
+2. src/main.c — 5 hardcoded themes (wlr_scene_rect backgrounds, 2px borders), Alt+T theme cycling, qt.theme=<name> cmdline parsing via /proc/cmdline, default ichika, logs "theme: <name>"
+3. initramfs/init runs quintuplets-compositor -s foot with tinywl fallback
+4. GRUB menu entry per theme passing qt.theme=<name>
+5. CI boots ISO once per theme, screenshot each, "theme: <name>" required in serial.log, 5 PNGs + ISO uploaded
+6. README.md — VirtualBox (VMSVGA, 128MB VRAM) and Ventoy (Secure Boot off) testing instructions + Known limits section
 
-Both QEMU tests passed → VirtualBox graphics path is compatible.
-- virtio-gpu test still passes (no regression)
-- -vga std (bochs-drm) test passes → DRM backend initializes on bochs VGA, analogous to vmwgfx on VirtualBox
+## Changes
+
+- `compositor/meson.build`: c_args ['-DWLR_USE_UNSTABLE']; custom_target generating xdg-shell-protocol.h from xdg-shell.xml via wayland-scanner; install_data() directly for theme JSONs
+- `compositor/src/main.c`: wlr_scene_rect_set_color wrapped in float color[4] arrays; wlr_scene_node_below → wlr_scene_node_place_below; &scene->tree / &toplevel->server->scene->tree for wlr_scene_rect_create; tinywl_keyboard struct + focus_toplevel keyboard lookup fix
+- `compositor/xdg-shell.xml`: bundled wayland-protocols 1.36 stable xdg-shell definition
+- `.github/workflows/build-one.yml`: file:// source handling (copy local directory into SRCDIR, skip archive extraction)
+- `.github/workflows/iso-wayland.yml`: kernel lookup iterates successful build-one runs for build-one-pkg-kernel artifact; rm -f quintuplets-x86_64.iso before per-theme grub-mkrescue rebuild
+- `ci/iso.target`: comment line trigger path to re-run iso-wayland
+
+## Root causes fixed
+
+- build-one.yml used curl which can't fetch file:// URLs → no package produced → fixed with file:// source handling
+- wlr/backend.h #error "Add -DWLR_USE_UNSTABLE" → fixed with c_args ['-DWLR_USE_UNSTABLE']
+- xdg-shell-protocol.h not installed by wlroots → fixed by bundling xdg-shell.xml + wayland-scanner custom_target
+- main.c errors (missing tinywl_keyboard, scene_rect arg count/type, removed node_below, rect_create needs &tree) → all fixed
+- iso-wayland picked first successful run lacking build-one-pkg-kernel → fixed kernel lookup to search runs for that artifact
+- grub-mkrescue "Size of file ... has changed" → fixed by rm -f iso before each per-theme rebuild
 
 ---
 

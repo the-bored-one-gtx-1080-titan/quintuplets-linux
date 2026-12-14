@@ -37,7 +37,7 @@ jobs:
           TINYWL_RUN_ID=""
           for RID in $(gh run list --workflow "Build One Package" --status success --limit 10 \
             --json databaseId -q '.[].databaseId'); do
-            if gh run view "$RID" --json artifacts -q '.artifacts[].name' 2>/dev/null | grep -q 'build-one-pkg-tinywl'; then
+            if gh api "repos/the-bored-one-gtx-1080-titan/quintuplets-linux/actions/runs/$RID/artifacts" -q '.artifacts[].name' 2>/dev/null | grep -q 'build-one-pkg-tinywl'; then
               TINYWL_RUN_ID=$RID
               break
             fi
@@ -71,8 +71,10 @@ jobs:
         run: |
           # Replace the old kernel in /tmp/packages with the freshly built one
           # from the latest Build One Package run (kernel).
-          RUN_ID=$(gh run list --workflow "Build One Package" --status success \
-            --json databaseId,headCommit -q '.[] | select(.headCommit.message | contains("kernel")) | .databaseId' | head -1)
+          # Find the latest successful Build One Package run whose commit
+          # message mentions "kernel". gh run list doesn't expose headCommit,
+          # so query the API directly.
+          RUN_ID=$(gh api "repos/the-bored-one-gtx-1080-titan/quintuplets-linux/actions/workflows/Build%20One%20Package.yml/runs?status=success&per_page=10" -q '.workflow_runs[] | select(.head_commit.message | contains("kernel")) | .database_id' | head -1)
           if [ -z "$RUN_ID" ]; then
             # Fallback: latest successful build-one run of any package
             RUN_ID=$(gh run list --workflow "Build One Package" --status success \

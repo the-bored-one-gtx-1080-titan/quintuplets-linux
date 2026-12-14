@@ -22,9 +22,19 @@ compositor_sources = files(
   'src/main.c'
 )
 
+# Generate xdg-shell-protocol.h with wayland-scanner (wlroots builds it but
+# does not install it; quintuplets-compositor needs it for wlr_xdg_shell.h).
+wayland_scanner = find_program('wayland-scanner', native: true)
+xdg_shell_xml = files('xdg-shell.xml')
+xdg_shell_protocol_h = custom_target('xdg-shell-protocol-h',
+  input: xdg_shell_xml,
+  output: 'xdg-shell-protocol.h',
+  command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
+
 # Executable
 executable('quintuplets-compositor',
-  compositor_sources,
+  compositor_sources + [xdg_shell_protocol_h],
   dependencies: [
     wlroots_dep,
     wayland_server_dep,

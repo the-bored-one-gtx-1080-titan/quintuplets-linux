@@ -117,7 +117,7 @@ jobs:
           # tinywl needs libwlroots, libwayland-*, libxkbcommon, libEGL, libGLESv2,
           # libgbm, libdrm, libinput, libseat, libpixman-1 — so copy .so* from ALL
           # relevant packages, not just seatd/foot/tinywl.
-          for pkg in seatd foot tinywl wlroots wayland libxkbcommon libdrm mesa libinput pixman; do
+          for pkg in seatd foot tinywl wlroots wayland libxkbcommon libdrm mesa libinput pixman systemd; do
             case "$pkg" in
               tinywl) PKG="$TINYWL_PKG" ;;
               *) PKG=$(ls /tmp/packages/${pkg}-*.pkg.tar.zst 2>/dev/null | head -1) ;;
@@ -191,6 +191,35 @@ jobs:
           cp -a /etc/fonts/fonts.conf initramfs/etc/fonts/fonts.conf 2>/dev/null || true
           cp -a /usr/share/X11/xkb initramfs/usr/share/X11/xkb 2>/dev/null || true
           echo "[initramfs] copied fonts / fontconfig / xkb-data"
+
+          # Copy libinput device quirks data (needed by libinput backend)
+          mkdir -p initramfs/usr/share/libinput
+          cp -a /usr/share/libinput/* initramfs/usr/share/libinput/ 2>/dev/null || true
+          echo "[initramfs] copied libinput quirks data"
+
+          # Copy udevd + udevadm binaries from systemd package into initramfs.
+          mkdir -p initramfs/lib/systemd initramfs/usr/lib/udev/rules.d
+          for pkg in /tmp/packages/systemd-*.pkg.tar.zst; do
+            [ -e "$pkg" ] || continue
+            ex=$(mktemp -d)
+            tar --zstd -xf "$pkg" -C "$ex"
+            [ -f "$ex/usr/lib/systemd/systemd-udevd" ] && cp -a "$ex/usr/lib/systemd/systemd-udevd" initramfs/lib/systemd/systemd-udevd
+            [ -f "$ex/usr/bin/udevadm" ] && cp -a "$ex/usr/bin/udevadm" initramfs/bin/udevadm
+            rm -rf "$ex"
+          done
+          chmod +x initramfs/lib/systemd/systemd-udevd initramfs/bin/udevadm 2>/dev/null || true
+          echo "[initramfs] copied udevd + udevadm binaries"
+
+          # Copy udev rules from systemd package (input device permissions, etc.)
+          for pkg in /tmp/packages/systemd-*.pkg.tar.zst; do
+            [ -e "$pkg" ] || continue
+            ex=$(mktemp -d)
+            tar --zstd -xf "$pkg" -C "$ex"
+            find "$ex/usr/lib/udev/rules.d" -name '*.rules' -exec cp -a {} initramfs/usr/lib/udev/rules.d/ \; 2>/dev/null || true
+            rm -rf "$ex"
+          done
+          echo "[initramfs] copied udev rules"
+
 
           # Safety belt: ensure no headers or pkgconfig files ship in the ISO.
           find initramfs -name '*.h' -delete 2>/dev/null || true

@@ -71,10 +71,8 @@ jobs:
         run: |
           # Replace the old kernel in /tmp/packages with the freshly built one
           # from the latest Build One Package run (kernel).
-          # Find the latest successful Build One Package run whose commit
-          # message mentions "kernel". gh run list doesn't expose headCommit,
-          # so query the API directly.
-          RUN_ID=$(gh api "repos/the-bored-one-gtx-1080-titan/quintuplets-linux/actions/workflows/Build%20One%20Package.yml/runs?status=success&per_page=10" -q '.workflow_runs[] | select(.head_commit.message | contains("kernel")) | .database_id' | head -1)
+          RUN_ID=$(gh run list --workflow "Build One Package" --status success \
+            --json databaseId -q '.[0].databaseId')
           if [ -z "$RUN_ID" ]; then
             # Fallback: latest successful build-one run of any package
             RUN_ID=$(gh run list --workflow "Build One Package" --status success \

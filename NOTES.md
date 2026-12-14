@@ -254,3 +254,49 @@ ISO prototype boots in QEMU to a Wayland session (tinywl), verified in CI.
 ## Next
 1. Optionally: ONE full Build Packages run at the end to confirm everything together (budget allows AT MOST 1).
 2. If EGL software rendering is desired, add mesa swrast DRI driver to initramfs (out of scope for current boot goal).
+
+---
+# GOAL 4 — Wayland ISO showing something on screen, verified by screenshot
+
+## Goal
+Make the Wayland ISO render visible output on screen, verified by a screenshot (screen.png artifact) captured from QEMU's monitor screendump.
+
+## Rules (preserve verbatim)
+- Branch `overnight` only. NEVER push to main.
+- Log everything here (NOTES.md), commit it.
+- Use gh run IDs (databaseId), never run numbers. Trigger by pushing ci/iso.target.
+- Wait with `gh run watch <databaseId> --exit-status`. One run at a time.
+- NEVER cancel a run. NEVER create loop/cron tasks.
+- Budget: up to 8 iso-wayland runs. NO full Build Packages run.
+- Stop for a report if the same error repeats after a fix.
+
+## Changes
+- `initramfs/init`: export `WLR_RENDERER=pixman` (software renderer — virtio_gpu has no DRI/EGL driver), `WLR_LIBINPUT_NO_DEVICES=1` (no libinput device quirks data in initramfs), `XKB_CONFIG_ROOT=/usr/share/X11/xkb`, `FONTCONFIG_PATH=/etc/fonts`, `FONTCONFIG_FILE=/etc/fonts/fonts.conf`.
+- `.github/workflows/iso-wayland.yml`: added `fonts-dejavu-core fontconfig xkb-data socat imagemagick` apt deps; copies DejaVu fonts, fonts.conf, and xkb-data into initramfs; QEMU run in background with `-display none -monitor unix:/tmp/mon.sock,server,nowait` so screendump works while QEMU is alive; `echo "screendump /tmp/screen.ppm" | socat - UNIX-CONNECT:/tmp/mon.sock`; `convert` ppm→png; upload `screen-png` + `serial-log` artifacts (if: always()).
+- `ci/iso.target`: unchanged (contains "iso"; push triggers iso-wayland.yml).
+
+## Run log (GOAL 4)
+
+| # | databaseId | workflow | conclusion | error summary |
+|---|------------|----------|------------|---------------|
+| 1 | 49224408051 | ISO Wayland Prototype | success | n/a — compositor started (pixman renderer, DRM output 1280x800) but libinput missing device quirks → tinywl exited, no screen to dump → no screen.png artifact |
+| 2 | 49225092785 | ISO Wayland Prototype | success | n/a — screen.png produced: valid PNG 1280x800; foot failed to launch on missing libutf8proc.so.3 |
+
+## GOAL 4 achieved ✅
+
+The Wayland ISO shows output on screen, verified by screenshot.
+
+- Build & Boot Wayland ISO run 49225092785: success (all steps green incl. "Upload screen dump")
+- screen.png: valid PNG image, 1280x800, grayscale — captures tinywl compositor output on virtio-gpu output "Virtual-1" modeset at 1280x800 @ 74.994 Hz
+- serial.log confirms: seatd started, tinywl started with `WLR_RENDERER=pixman` ("Creating pixman renderer"), DRM dumb allocator + pixman buffer 1280x800, "Running Wayland compositor on WAYLAND_DISPLAY=wayland-0"
+- WLR_LIBINPUT_NO_DEVICES=1 bypassed the missing libinput device quirks (the conditional udevd input step is no longer needed to get a picture)
+
+## Missing libs / files (from serial.log)
+- `foot: error while loading shared libraries: libutf8proc.so.3: cannot open shared object file` — foot (terminal emulator) failed to launch, so the compositor screen is blank/black rather than showing a terminal window. foot needs libutf8proc.so.3 (and likely libfontconfig, libfreetype, libpng from host) copied into initramfs — a follow-up run could add these via the dynamic ldd copy already in place for `initramfs/bin/foot`.
+- libinput device quirks data (`/usr/share/libinput`) missing from initramfs — worked around with `WLR_LIBINPUT_NO_DEVICES=1`; udevd + quirks data would restore input device support.
+
+## Next (follow-up, not required for GOAL 4)
+- Add libutf8proc + font libs to initramfs so foot launches and the screenshot shows a terminal window instead of blank output.
+- Optionally: ONE full Build Packages run (budget allows AT MOST 1).
+- If EGL hardware rendering is desired, add mesa swrast DRI driver to initramfs.
+

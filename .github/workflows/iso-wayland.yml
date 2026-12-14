@@ -209,11 +209,14 @@ jobs:
 
       - name: Boot ISO in QEMU (virtio-gpu, serial log + screen dump)
         run: |
+          # Run QEMU in the background so we can screendump while it's still
+          # alive (the monitor socket disappears once QEMU exits).
           timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso \
             -m 1024 -no-reboot -vga none -device virtio-gpu-pci \
             -display none -monitor unix:/tmp/mon.sock,server,nowait \
             -serial stdio \
-            2>&1 | tee serial.log || true
+            > serial.log 2>&1 &
+          QEMU_PID=$!
 
           # Give the compositor a moment to start, then dump the screen.
           sleep 20
@@ -229,6 +232,10 @@ jobs:
             convert /tmp/screen.ppm /tmp/screen.png 2>/dev/null || true
             ls -la /tmp/screen.png 2>/dev/null || true
           fi
+
+          # Stop QEMU.
+          kill "$QEMU_PID" 2>/dev/null || true
+          wait "$QEMU_PID" 2>/dev/null || true
 
       - name: Check boot marker (compositor output in serial.log)
         run: |

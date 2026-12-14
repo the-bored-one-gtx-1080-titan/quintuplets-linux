@@ -39,6 +39,10 @@ done
 # 4. Run tinywl (temporary stand-in compositor) with foot
 # Use pixman software renderer (virtio_gpu has no DRI/EGL driver on CI).
 export WLR_RENDERER=pixman
+# libinput has no device quirks data in the initramfs; suppress the check so
+# tinywl can start and render even without input devices (udevd input support
+# is a follow-up step, conditional on the first screenshot).
+export WLR_LIBINPUT_NO_DEVICES=1
 # Fontconfig + xkb data copied into initramfs by CI build step.
 export XKB_CONFIG_ROOT=/usr/share/X11/xkb
 export FONTCONFIG_PATH=/etc/fonts

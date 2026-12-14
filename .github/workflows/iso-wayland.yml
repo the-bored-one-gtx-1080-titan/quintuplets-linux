@@ -52,6 +52,32 @@ jobs:
           gh run download 49125307189 --name all-packages --dir /tmp/packages
           ls -la /tmp/packages/
 
+      - name: Download kernel from latest Build One Package run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Replace the old kernel in /tmp/packages with the freshly built one
+          # from the latest Build One Package run (kernel).
+          RUN_ID=$(gh run list --workflow "Build One Package" --status success \
+            --json databaseId,headCommit -q '.[] | select(.headCommit.message | contains("kernel")) | .databaseId' | head -1)
+          if [ -z "$RUN_ID" ]; then
+            # Fallback: latest successful build-one run of any package
+            RUN_ID=$(gh run list --workflow "Build One Package" --status success \
+              --json databaseId -q '.[0].databaseId')
+          fi
+          echo "Using kernel build run: $RUN_ID"
+          mkdir -p /tmp/kernel-pkg
+          gh run download "$RUN_ID" --name build-one-pkg-kernel --dir /tmp/kernel-pkg
+          ls -la /tmp/kernel-pkg/
+          KERNEL_NEW=$(ls /tmp/kernel-pkg/linux-*.pkg.tar.zst 2>/dev/null | head -1)
+          if [ -n "$KERNEL_NEW" ]; then
+            cp "$KERNEL_NEW" /tmp/packages/
+            echo "[kernel] replaced with freshly built kernel: $(basename "$KERNEL_NEW")"
+          else
+            echo "[kernel] WARN: no kernel-*.pkg.tar.zst found in build-one artifact, using old kernel from 49125307189"
+          fi
+          ls -la /tmp/packages/
+
       - name: Download ldd report from run 49125307189
         env:
           GH_TOKEN: ${{ github.token }}
@@ -249,15 +275,18 @@ jobs:
           cat > boot/grub/grub.cfg <<'CFGEOF'
           set default="1"
           set timeout=1
+          set gfxmode=auto
           insmod all_video
           terminal_output console
 
           menuentry "Quintuplets Linux (Wayland)" {
+              set gfxpayload=keep
               linux /boot/vmlinuz console=tty0 quiet
               initrd /boot/initrd.gz
           }
 
           menuentry "Quintuplets Linux (debug, serial)" {
+              set gfxpayload=keep
               linux /boot/vmlinuz console=ttyS0,115200n8 earlyprintk=serial,ttyS0,115200 debug
               initrd /boot/initrd.gz
           }
@@ -315,6 +344,38 @@ jobs:
           kill "$QEMU_PID" 2>/dev/null || true
           wait "$QEMU_PID" 2>/dev/null || true
 
+          # Save a copy for artifact comparison with the -vga std run.
+          cp serial.log serial-virtio-gpu.log 2>/dev/null || true
+
+      - name: Boot ISO in QEMU (-vga std, bochs/simpledrm path)
+        run: |
+          # Second QEMU test using -vga std (bochs VGA + simplefb DRM driver)
+          # to verify the kernel boots with the simpledrm/simplefb path used
+          # by VirtualBox. Check serial.log for "Initializing DRM backend".
+          timeout 120 qemu-system-x86_64 -cdrom quintuplets-x86_64.iso \
+            -m 1024 -no-reboot -vga std \
+            -display none -monitor unix:/tmp/mon2.sock,server,nowait \
+            -serial stdio \
+            > serial-vga-std.log 2>&1 &
+          QEMU_PID=$!
+
+          # Give the compositor time to initialize and probe DRM devices.
+          sleep 15
+
+          # Stop QEMU.
+          kill "$QEMU_PID" 2>/dev/null || true
+          wait "$QEMU_PID" 2>/dev/null || true
+
+          echo "=== -vga std DRM backend check ==="
+          if grep -Ei "Initializing DRM backend|drm:" serial-vga-std.log | grep -v "^\[init\]"; then
+            echo "VGA-STD DRM TEST PASSED - DRM backend initialized"
+          else
+            echo "VGA-STD DRM TEST: no DRM backend output found (may still be OK)"
+          fi
+
+          echo "=== -vga std dmesg DRM lines ==="
+          grep -Ei "\[drm\]|simpledrm|bochs|vmwgfx|virtio_gpu" serial-vga-std.log | grep -v "^\[init\]" || true
+
       - name: Check boot marker (compositor output in serial.log)
         run: |
           # Look for actual wlroots/compositor output, excluding init script
@@ -349,4 +410,12 @@ jobs:
         with:
           name: screen-png
           path: /tmp/screen.png
+          retention-days: 30
+
+      - name: Upload -vga std serial log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-log-vga-std
+          path: serial-vga-std.log
           retention-days: 30

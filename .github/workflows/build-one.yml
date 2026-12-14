@@ -146,16 +146,40 @@ jobs:
           # Fetch and verify source
           SOURCE_FILE="$SRCDIR/source"
           FETCH_OK=1
-          for attempt in 1 2 3; do
-            HTTP_CODE=$(curl -L --connect-timeout 30 --max-time 180 --retry 2 --retry-delay 10 \
-              -o "$SOURCE_FILE" -w "%{http_code}" "$SOURCE_URL" 2>/dev/null)
-            CURL_EXIT=$?
-            if [ "$CURL_EXIT" -eq 0 ] && [ "$HTTP_CODE" = "200" ]; then
-              FETCH_OK=0
-              break
+          SOURCE_IS_DIR=0
+          if [[ "$SOURCE_URL" == file://* ]]; then
+            LOCAL_PATH="${SOURCE_URL#file://}"
+            # Resolve local source relative to the workspace checkout if the
+            # literal path doesn't exist (e.g. host-specific paths in recipes).
+            if [ ! -e "$LOCAL_PATH" ] && [ -n "$GITHUB_WORKSPACE" ] && [ -e "$GITHUB_WORKSPACE/$LOCAL_PATH" ]; then
+              LOCAL_PATH="$GITHUB_WORKSPACE/$LOCAL_PATH"
             fi
-            sleep 10
-          done
+            if [ -d "$LOCAL_PATH" ]; then
+              cp -r "$LOCAL_PATH/." "$SRCDIR/"
+              echo "[INFO] Copied local source directory for $PACKAGE" | tee -a "$LOG"
+              FETCH_OK=0
+              SOURCE_IS_DIR=1
+            elif [ -e "$LOCAL_PATH" ]; then
+              cp "$LOCAL_PATH" "$SOURCE_FILE"
+              FETCH_OK=0
+            else
+              echo "[ERROR] Local source not found: $SOURCE_URL" | tee -a "$LOG"
+              echo "pkg_file=" >> $GITHUB_OUTPUT
+              echo "build_status=1" >> $GITHUB_OUTPUT
+              exit 0
+            fi
+          else
+            for attempt in 1 2 3; do
+              HTTP_CODE=$(curl -L --connect-timeout 30 --max-time 180 --retry 2 --retry-delay 10 \
+                -o "$SOURCE_FILE" -w "%{http_code}" "$SOURCE_URL" 2>/dev/null)
+              CURL_EXIT=$?
+              if [ "$CURL_EXIT" -eq 0 ] && [ "$HTTP_CODE" = "200" ]; then
+                FETCH_OK=0
+                break
+              fi
+              sleep 10
+            done
+          fi
           if [ "$FETCH_OK" -ne 0 ]; then
             echo "Download failed for $PACKAGE" | tee -a "$LOG"
             echo "pkg_file=" >> $GITHUB_OUTPUT
@@ -166,12 +190,14 @@ jobs:
             echo "$SOURCE_SHA256  $SOURCE_FILE" | sha256sum -c - | tee -a "$LOG"
           fi
 
-          # Extract source
-          case "$SOURCE_URL" in
-            *.tar.bz2|*.tbz2) tar -xjf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
-            *.tar.xz|*.txz)   tar -xJf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
-            *.tar.gz|*.tgz|*) tar -xzf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
-          esac
+          # Extract source (skip for directory copies from file:// sources)
+          if [ "$SOURCE_IS_DIR" -eq 0 ]; then
+            case "$SOURCE_URL" in
+              *.tar.bz2|*.tbz2) tar -xjf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+              *.tar.xz|*.txz)   tar -xJf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+              *.tar.gz|*.tgz|*) tar -xzf "$SOURCE_FILE" -C "$SRCDIR" --strip-components=1 ;;
+            esac
+          fi
 
           # Copy recipe-local config.frag / config-hardware.frag (e.g. kernel)
           if [ -f "$RECIPE_DIR/config.frag" ]; then

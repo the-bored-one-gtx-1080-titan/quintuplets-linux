@@ -122,6 +122,15 @@ struct tinywl_server {
 	int current_theme;
 };
 
+struct tinywl_keyboard {
+	struct tinywl_server *server;
+	struct wlr_keyboard *wlr_keyboard;
+	struct wl_listener modifiers;
+	struct wl_listener key;
+	struct wl_listener destroy;
+	struct wl_list link;
+};
+
 struct tinywl_output {
 	struct wl_list link;
 	struct tinywl_server *server;
@@ -161,8 +170,8 @@ static void qt_apply_theme(struct tinywl_server *server) {
 	struct tinywl_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->bg_rect) {
-			wlr_scene_rect_set_color(output->bg_rect,
-				t->bg_r, t->bg_g, t->bg_b, t->bg_a);
+			float color[4] = {t->bg_r, t->bg_g, t->bg_b, t->bg_a};
+			wlr_scene_rect_set_color(output->bg_rect, color);
 		}
 	}
 
@@ -172,7 +181,8 @@ static void qt_apply_theme(struct tinywl_server *server) {
 			float r = toplevel->focused ? t->border_focused_r : t->border_r;
 			float g = toplevel->focused ? t->border_focused_g : t->border_g;
 			float b = toplevel->focused ? t->border_focused_b : t->border_b;
-			wlr_scene_rect_set_color(toplevel->border_rect, r, g, b, t->border_a);
+			float color[4] = {r, g, b, t->border_a};
+			wlr_scene_rect_set_color(toplevel->border_rect, color);
 		}
 	}
 }
@@ -229,7 +239,8 @@ static void qt_output_update_bg(struct tinywl_output *output) {
 	}
 	const struct qt_theme *t = qt_current_theme(output->server);
 	wlr_scene_rect_set_size(output->bg_rect, w, h);
-	wlr_scene_rect_set_color(output->bg_rect, t->bg_r, t->bg_g, t->bg_b, t->bg_a);
+	float color[4] = {t->bg_r, t->bg_g, t->bg_b, t->bg_a};
+	wlr_scene_rect_set_color(output->bg_rect, color);
 	wlr_scene_node_set_position(&output->bg_rect->node, 0, 0);
 }
 
@@ -246,10 +257,11 @@ static void qt_toplevel_update_border(struct tinywl_toplevel *toplevel) {
 	float r = toplevel->focused ? t->border_focused_r : t->border_r;
 	float g = toplevel->focused ? t->border_focused_g : t->border_g;
 	float b = toplevel->focused ? t->border_focused_b : t->border_b;
-	wlr_scene_rect_set_color(toplevel->border_rect, r, g, b, t->border_a);
+	float color[4] = {r, g, b, t->border_a};
+	wlr_scene_rect_set_color(toplevel->border_rect, color);
 	wlr_scene_rect_set_size(toplevel->border_rect, geo.width + 4, geo.height + 4);
 	wlr_scene_node_set_position(&toplevel->border_rect->node, x - 2, y - 2);
-	wlr_scene_node_below(&toplevel->border_rect->node, &toplevel->scene_tree->node);
+	wlr_scene_node_place_below(&toplevel->border_rect->node, &toplevel->scene_tree->node);
 }
 
 static void focus_toplevel(struct tinywl_toplevel *toplevel, struct wlr_surface *surface) {
@@ -297,7 +309,9 @@ static void focus_toplevel(struct tinywl_toplevel *toplevel, struct wlr_surface 
 	 */
 	if (keyboard != NULL) {
 		wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface,
-			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
+			keyboard->wlr_keyboard->keycodes,
+			keyboard->wlr_keyboard->num_keycodes,
+			&keyboard->wlr_keyboard->modifiers);
 	}
 }
 
@@ -832,7 +846,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	toplevel->border_rect = wlr_scene_rect_create(toplevel->server->scene->tree, 1, 1,
 		(const float[4]){t->border_r, t->border_g, t->border_b, t->border_a});
 	qt_toplevel_update_border(toplevel);
-	wlr_scene_node_below(&toplevel->border_rect->node, &toplevel->scene_tree->node);
+	wlr_scene_node_place_below(&toplevel->border_rect->node, &toplevel->scene_tree->node);
 
 	focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
 }

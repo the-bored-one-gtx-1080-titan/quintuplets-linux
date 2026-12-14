@@ -40,8 +40,7 @@ executable('quintuplets-compositor',
 foreach theme : ['ichika', 'nino', 'miku', 'yotsuba', 'itsuki']
   theme_data = configure_file(
     input: 'themes/@0@.json'.format(theme),
-    output: '@0@.json'.format(theme),
-    install: true,
-    install_dir: '/usr/share/quintuplets/themes'
+    output: '@0@.json'.format(theme)
   )
+  install_data(theme_data, install_dir: '/usr/share/quintuplets/themes')
 endforeach

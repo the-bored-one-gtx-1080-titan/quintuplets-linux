@@ -23,7 +23,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             grub-common grub-pc-bin grub-efi-amd64-bin xorriso mtools \
-            busybox-static qemu-system-x86 libdisplay-info1 libmtdev1 libevdev2 libudev1 libwacom9 libutf8proc3 \
+            busybox-static qemu-system-x86 libdisplay-info1 libmtdev1 libevdev2 libudev1 libwacom9 libutf8proc3 libblkid1 \
             fonts-dejavu-core fontconfig xkb-data socat imagemagick
 
       - name: Find latest successful Build One Package run for tinywl
@@ -129,12 +129,26 @@ jobs:
             rm -rf "$ex"
           done
 
+          # Copy udevd + udevadm binaries from systemd package into initramfs
+          # BEFORE the ldd check so their runtime libs get pulled in too.
+          mkdir -p initramfs/lib/systemd initramfs/usr/lib/udev/rules.d
+          for pkg in /tmp/packages/systemd-*.pkg.tar.zst; do
+            [ -e "$pkg" ] || continue
+            ex=$(mktemp -d)
+            tar --zstd -xf "$pkg" -C "$ex"
+            [ -f "$ex/usr/lib/systemd/systemd-udevd" ] && cp -a "$ex/usr/lib/systemd/systemd-udevd" initramfs/lib/systemd/systemd-udevd
+            [ -f "$ex/usr/bin/udevadm" ] && cp -a "$ex/usr/bin/udevadm" initramfs/bin/udevadm
+            rm -rf "$ex"
+          done
+          chmod +x initramfs/lib/systemd/systemd-udevd initramfs/bin/udevadm 2>/dev/null || true
+          echo "[initramfs] copied udevd + udevadm binaries"
+
           # Copy all runtime libraries that ldd resolves on the CI machine for each binary.
           # LD_LIBRARY_PATH must be absolute (relative paths are ignored by ld.so).
           # It includes initramfs/usr/lib so ldd can find sysroot-built libs
           # (libwlroots, libwayland-server, libwacom, etc.) that tinywl links against.
           CI_LIBDIR="$(pwd)/initramfs/usr/lib"
-          for b in initramfs/bin/seatd initramfs/bin/tinywl initramfs/bin/foot; do
+          for b in initramfs/bin/seatd initramfs/bin/tinywl initramfs/bin/foot initramfs/bin/udevadm initramfs/lib/systemd/systemd-udevd; do
             [ -x "$b" ] || continue
             echo "[initramfs] ldd $b:"
             LD_LIBRARY_PATH="$CI_LIBDIR" ldd "$b" 2>/dev/null || true
@@ -192,23 +206,17 @@ jobs:
           cp -a /usr/share/X11/xkb initramfs/usr/share/X11/xkb 2>/dev/null || true
           echo "[initramfs] copied fonts / fontconfig / xkb-data"
 
-          # Copy libinput device quirks data (needed by libinput backend)
+          # Copy libinput device quirks data from the built libinput package
+          # (CI host may not have /usr/share/libinput installed).
           mkdir -p initramfs/usr/share/libinput
-          cp -a /usr/share/libinput/* initramfs/usr/share/libinput/ 2>/dev/null || true
-          echo "[initramfs] copied libinput quirks data"
-
-          # Copy udevd + udevadm binaries from systemd package into initramfs.
-          mkdir -p initramfs/lib/systemd initramfs/usr/lib/udev/rules.d
-          for pkg in /tmp/packages/systemd-*.pkg.tar.zst; do
+          for pkg in /tmp/packages/libinput-*.pkg.tar.zst; do
             [ -e "$pkg" ] || continue
             ex=$(mktemp -d)
             tar --zstd -xf "$pkg" -C "$ex"
-            [ -f "$ex/usr/lib/systemd/systemd-udevd" ] && cp -a "$ex/usr/lib/systemd/systemd-udevd" initramfs/lib/systemd/systemd-udevd
-            [ -f "$ex/usr/bin/udevadm" ] && cp -a "$ex/usr/bin/udevadm" initramfs/bin/udevadm
+            cp -a "$ex/usr/share/libinput"/* initramfs/usr/share/libinput/ 2>/dev/null || true
             rm -rf "$ex"
           done
-          chmod +x initramfs/lib/systemd/systemd-udevd initramfs/bin/udevadm 2>/dev/null || true
-          echo "[initramfs] copied udevd + udevadm binaries"
+          echo "[initramfs] copied libinput quirks data"
 
           # Copy udev rules from systemd package (input device permissions, etc.)
           for pkg in /tmp/packages/systemd-*.pkg.tar.zst; do

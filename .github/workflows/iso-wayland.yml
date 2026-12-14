@@ -31,10 +31,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RUN_ID=$(gh run list --workflow "Build One Package" --status success --limit 1 \
-            --json databaseId -q '.[0].databaseId')
-          echo "TINYWL_RUN_ID=$RUN_ID" >> $GITHUB_ENV
-          echo "Using tinywl build run: $RUN_ID"
+          # Find the latest successful Build One Package run that actually
+          # produced the tinywl artifact. The latest successful run overall may
+          # be a different package (e.g. kernel), which has no tinywl artifact.
+          TINYWL_RUN_ID=""
+          for RID in $(gh run list --workflow "Build One Package" --status success --limit 10 \
+            --json databaseId -q '.[].databaseId'); do
+            if gh run download "$RID" --name build-one-pkg-tinywl \
+              --dir /tmp/tinywl-pkg-test 2>/dev/null; then
+              TINYWL_RUN_ID=$RID
+              rm -rf /tmp/tinywl-pkg
+              mv /tmp/tinywl-pkg-test /tmp/tinywl-pkg
+              break
+            fi
+            rm -rf /tmp/tinywl-pkg-test 2>/dev/null || true
+          done
+          if [ -z "$TINYWL_RUN_ID" ]; then
+            echo "ERROR: No successful build-one run found with tinywl artifact" >&2
+            exit 1
+          fi
+          echo "TINYWL_RUN_ID=$TINYWL_RUN_ID" >> $GITHUB_ENV
+          echo "Using tinywl build run: $TINYWL_RUN_ID"
+          ls -la /tmp/tinywl-pkg/
 
       - name: Download tinywl package from build-one run
         env:
